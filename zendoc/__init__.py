@@ -109,7 +109,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 def _normalize_hosted_environment():
-    """Fail toward production security when the app is running on Render."""
+    """Fail toward production security on hosted runtimes unless explicitly scoped."""
     if os.environ.get("ZENDOC_ENV"):
         return
     if any(
@@ -119,6 +119,7 @@ def _normalize_hosted_environment():
             "RENDER_SERVICE_ID",
             "RENDER_SERVICE_NAME",
             "RENDER_EXTERNAL_HOSTNAME",
+            "VERCEL",
         )
     ):
         os.environ["ZENDOC_ENV"] = "production"

@@ -49,7 +49,13 @@ def resolve_database_config(base_dir, env, testing=False, overrides=None):
         # A developer's DATABASE_URL must never redirect an isolated test run.
         database_url = ""
 
-    default_path = Path(base_dir) / "instance" / "zendoc.db"
+    # Vercel's source bundle is read-only. Any local fallback stays under the
+    # function's ephemeral writable directory; production durability still
+    # requires DATABASE_URL when the durable database gate is enabled.
+    if os.environ.get("VERCEL"):
+        default_path = Path(os.environ.get("TMPDIR", "/tmp")) / "zendoc" / "instance" / "zendoc.db"
+    else:
+        default_path = Path(base_dir) / "instance" / "zendoc.db"
     configured_path = str(
         overrides.get("DATABASE")
         or os.environ.get("ZENDOC_DATABASE_PATH", "")
@@ -132,6 +138,7 @@ def load_config(base_dir, overrides=None):
     app_version = str(
         (overrides or {}).get("APP_VERSION")
         or os.environ.get("ZENDOC_APP_VERSION")
+        or os.environ.get("VERCEL_GIT_COMMIT_SHA")
         or os.environ.get("RENDER_GIT_COMMIT", "")
     ).strip()
 
@@ -140,9 +147,20 @@ def load_config(base_dir, overrides=None):
         "RELEASE_CHANNEL": release_channel,
         "APP_VERSION": app_version,
         "SECRET_KEY": secret_key or "development-only-secret-key",
-        "UPLOAD_FOLDER": str(base_dir / "uploads"),
+        "UPLOAD_FOLDER": str(
+            (Path(os.environ.get("TMPDIR", "/tmp")) / "zendoc" / "uploads")
+            if os.environ.get("VERCEL")
+            else (base_dir / "uploads")
+        ),
         "DATABASE_BACKUP_DIR": str(
-            Path(os.environ.get("ZENDOC_DATABASE_BACKUP_DIR", str(base_dir / "instance" / "backups"))).resolve()
+            Path(os.environ.get(
+                "ZENDOC_DATABASE_BACKUP_DIR",
+                str(
+                    (Path(os.environ.get("TMPDIR", "/tmp")) / "zendoc" / "instance" / "backups")
+                    if os.environ.get("VERCEL")
+                    else (base_dir / "instance" / "backups")
+                ),
+            )).resolve()
         ),
         "MAX_CONTENT_LENGTH": int(os.environ.get("ZENDOC_MAX_UPLOAD_BYTES", str(10 * 1024 * 1024))),
         "SESSION_COOKIE_NAME": "zendoc_session",
@@ -194,7 +212,7 @@ def load_config(base_dir, overrides=None):
         ).strip(),
         "VIDEO_PROVIDER": os.environ.get("ZENDOC_VIDEO_PROVIDER", "none"),
         "YOUTUBE_API_KEY": os.environ.get("ZENDOC_YOUTUBE_API_KEY", ""),
-        "REQUIRE_DURABLE_DATABASE": env_bool("ZENDOC_REQUIRE_DURABLE_DATABASE", False),
+        "REQUIRE_DURABLE_DATABASE": env_bool("ZENDOC_REQUIRE_DURABLE_DATABASE", env == "production"),
         "BACKUP_VERIFIED": env_bool("ZENDOC_BACKUP_VERIFIED", False),
         "STORAGE_PROVIDER": os.environ.get("ZENDOC_STORAGE_PROVIDER", "local").strip().lower(),
         "STORAGE_VERIFIED": env_bool("ZENDOC_STORAGE_VERIFIED", False),

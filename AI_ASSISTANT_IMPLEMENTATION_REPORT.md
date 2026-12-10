@@ -12,6 +12,7 @@
 - The model can call one schema-validated, bounded tool: search of ZENDOC's curated, provenance-bearing product facts. No filesystem, shell, database, payment, corporate-delegation or external web-search tool is exposed.
 - Flask authenticates the user session, checks CSRF and conversation ownership, rejects health-sensitive/personal input before provider context is built, restricts prior turns, rate-limits to 20 online requests per user per day, and persists completed output to existing user-owned conversation history. An idempotency record prevents duplicate completion writes.
 - Online AI defaults off and requires both `ZENDOC_AI_FREE_TIER_ONLY=true` and `GOOGLE_GENERATIVE_AI_API_KEY`. The UI identifies the actual provider/model and offers an explicit local-guidance fallback after a provider error.
+- Native Vercel Flask runtime paths now target writable `/tmp/zendoc`; Vercel hosts default to production security unless a branch-scoped environment explicitly declares a protected preview.
 - Existing Doctor AI and deterministic ZENDOC flows remain available. No clinical cloud inference was enabled.
 
 ## Verification and limits
