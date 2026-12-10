@@ -5,6 +5,8 @@ from flask import Flask, g, jsonify, render_template, request, url_for
 
 from .config import load_config, validate_startup_config
 from .copilot import copilot_context
+from .corporate.routes import bp as corporate_bp
+from .corporate.schema import ensure_corporate_schema
 from .ai_chat_routes import bp as ai_chat_bp
 from .call_signaling import ensure_call_schema
 from .call_routes import bp as calls_bp
@@ -179,6 +181,7 @@ def create_app(test_config=None):
 
     app.register_blueprint(ai_chat_bp)
     app.register_blueprint(calls_bp)
+    app.register_blueprint(corporate_bp)
     app.register_blueprint(bp)
     app.register_blueprint(transport_partner_bp)
     app.register_blueprint(release_health_bp)
@@ -312,6 +315,7 @@ def create_app(test_config=None):
     with app.app_context():
         try:
             init_db()
+            ensure_corporate_schema()
             ensure_global_data_schema()
             ensure_call_schema()
             ensure_carefin_case_schema()

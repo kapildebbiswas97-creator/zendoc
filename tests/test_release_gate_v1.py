@@ -154,12 +154,13 @@ def test_ci_publishes_pull_request_gate_on_the_reviewed_head_sha():
     assert "sha: statusSha" in workflow
 
 
-def test_render_cd_chain_deploys_on_commit_and_marks_verified_persistence():
+def test_render_cd_chain_keeps_persistence_unverified_until_acceptance():
     root = Path(__file__).resolve().parents[1]
     render = (root / "render.yaml").read_text(encoding="utf-8")
     assert "autoDeployTrigger: commit" in render
     assert 'ZENDOC_PERSISTENCE_VERIFIED' in render
-    assert 'value: "true"' in render
+    assert 'key: ZENDOC_PERSISTENCE_VERIFIED\n        value: "false"' in render
+    assert 'key: ZENDOC_REQUIRE_DURABLE_DATABASE\n        value: "true"' in render
 
 
 def test_deployment_verifier_polls_for_exact_render_commit():

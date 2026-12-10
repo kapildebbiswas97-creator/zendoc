@@ -1,0 +1,496 @@
+{% extends "base.html" %}
+{% block title %}AI Corporate Office — ZENDOC{% endblock %}
+{% block content %}
+<section class="section-head">
+  <div>
+    <p class="eyebrow">Human-governed AI operations</p>
+    <h1>AI Corporate Office</h1>
+    <p class="section-copy">{{ snapshot.truth_statement }}</p>
+  </div>
+  <div class="form-actions">
+    <span class="status-badge {{ 'active' if snapshot.controls.global_execution == 'active' else 'inactive' }}">Execution: {{ snapshot.controls.global_execution }}</span>
+    <span class="status-badge {{ 'integration' if snapshot.controls.safe_mode_on else 'active' }}">Safe mode: {{ snapshot.controls.safe_mode }}</span>
+    <span class="status-badge working">Inference: {{ snapshot.gateway.policy_label }}</span>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <p class="eyebrow">Founder controls</p>
+      <h2>Executive authority</h2>
+    </div>
+    <span class="status-badge active">Human Chairman / CEO — supreme authority</span>
+  </div>
+  <p class="form-note">Pause and safe mode are enforced by the backend on every corporate task execution. An AI agent cannot resume itself, approve itself, change permissions or override a founder decision. Emergency stop pauses execution and enables safe mode together.</p>
+  <form method="post" action="{{ url_for('corporate.controls') }}" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="text" name="note" maxlength="300" placeholder="Reason (recorded in audit)">
+    <button class="secondary-action" type="submit" name="action" value="pause">Pause AI execution</button>
+    <button class="secondary-action" type="submit" name="action" value="resume">Resume</button>
+    <button class="secondary-action" type="submit" name="action" value="safe_mode_on">Safe mode on</button>
+    <button class="secondary-action" type="submit" name="action" value="safe_mode_off">Safe mode off</button>
+    <button class="secondary-action" type="submit" name="action" value="emergency_stop">Emergency stop</button>
+  </form>
+  {% if snapshot.controls.emergency_note %}<p class="form-note"><strong>Last emergency note:</strong> {{ snapshot.controls.emergency_note }}</p>{% endif %}
+</section>
+
+<section class="stats">
+  <article><span>AI agents registered</span><strong>{{ snapshot.kpis.agents_active }}/{{ snapshot.kpis.agents_total }}</strong></article>
+  <article><span>Open objectives</span><strong>{{ snapshot.kpis.objectives_open }}</strong></article>
+  <article><span>Tasks succeeded</span><strong>{{ snapshot.kpis.tasks_succeeded }}/{{ snapshot.kpis.tasks_total }}</strong></article>
+  <article><span>Founder approvals pending</span><strong>{{ snapshot.kpis.approvals_pending }}</strong></article>
+</section>
+
+<section class="grid two">
+  <article class="panel">
+    <div class="panel-head">
+      <div><p class="eyebrow">Founder command</p><h2>Give the AI CEO an objective</h2></div>
+    </div>
+    <form method="post" action="{{ url_for('corporate.create_objective') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Objective title<input type="text" name="title" maxlength="200" required placeholder="e.g. Prepare an evidence-bound marketing launch brief"></label>
+      <label>Priority
+        <select name="priority">
+          <option value="normal">Normal</option>
+          <option value="low">Low</option>
+          <option value="high">High</option>
+          <option value="critical">Critical</option>
+        </select>
+      </label>
+      <label>Deadline (optional)<input type="date" name="deadline"></label>
+      <label>Bounded brief<textarea name="description" rows="5" maxlength="4000" required placeholder="State the desired outcome, scope, evidence to use and constraints. Do not include patient-identifiable information."></textarea></label>
+      <div class="form-actions">
+        <button class="primary-action" type="submit">Record objective</button>
+        <span class="form-note">The AI CEO plans only after you press Plan. Recording an objective does not execute anything.</span>
+      </div>
+    </form>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <div><p class="eyebrow">AI CEO</p><h2>Latest planning memo</h2></div>
+      {% if snapshot.objectives %}<span class="status-badge working">{{ snapshot.objectives[0].memo_provider or 'not planned' }}</span>{% endif %}
+    </div>
+    {% if snapshot.objectives %}
+      {% set latest = snapshot.objectives[0] %}
+      <div class="summary-row"><span>Objective</span><strong>{{ latest.title }}</strong></div>
+      <div class="summary-row"><span>Status</span><strong>{{ latest.status|replace('_',' ') }}</strong></div>
+      <div class="summary-row"><span>Tasks</span><strong>{{ latest.succeeded_count }}/{{ latest.task_count }} succeeded</strong></div>
+      {% if latest.ai_ceo_summary %}
+        <p class="form-note" style="white-space:pre-wrap">{{ latest.ai_ceo_summary }}</p>
+      {% else %}
+        <p class="form-note">This objective has not been planned yet. The AI CEO has taken no action.</p>
+      {% endif %}
+    {% else %}
+      <p class="form-note">No objective has been recorded. The AI organization is idle; no agent is working in the background.</p>
+    {% endif %}
+    <p class="form-note"><strong>Truth boundary:</strong> a plan is not work completed. A draft is not published. A request is not an approval. An approval is not execution.</p>
+  </article>
+</section>
+
+<section class="panel spaced-panel" id="objectives">
+  <div class="panel-head">
+    <div><p class="eyebrow">Objectives</p><h2>Founder objectives and execution state</h2></div>
+    <span class="status-badge">{{ snapshot.objectives|length }} recent</span>
+  </div>
+  {% if snapshot.objectives %}
+  <div class="table-shell">
+    <table>
+      <thead><tr><th>Objective</th><th>Priority / deadline</th><th>Status</th><th>Tasks</th><th>Approvals</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for objective in snapshot.objectives %}
+        <tr>
+          <td><strong>{{ objective.title }}</strong><br><small>{{ objective.description }}</small></td>
+          <td>{{ objective.priority|title }}{% if objective.deadline %}<br><small>{{ objective.deadline }}</small>{% endif %}</td>
+          <td><span class="status-badge {{ 'active' if objective.status == 'execution_completed' else 'integration' if objective.status in ['awaiting_human','awaiting_human_execution'] else 'working' }}">{{ objective.status|replace('_',' ') }}</span></td>
+          <td>{{ objective.succeeded_count }}/{{ objective.task_count }}</td>
+          <td>{{ objective.pending_approvals }}</td>
+          <td>
+            {% if objective.can_plan %}
+            <form method="post" action="{{ url_for('corporate.plan_objective', objective_id=objective.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="secondary-action" type="submit">Ask AI CEO to plan</button>
+            </form>
+            {% elif objective.task_count %}
+            <form method="post" action="{{ url_for('corporate.run_objective', objective_id=objective.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="secondary-action" type="submit">Run next tasks</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="form-note">No objectives recorded yet.</p>
+  {% endif %}
+</section>
+
+<section class="panel spaced-panel" id="tasks">
+  <div class="panel-head">
+    <div><p class="eyebrow">Task engine</p><h2>Bounded corporate tasks</h2></div>
+    <span class="status-badge {{ 'integration' if snapshot.kpis.tasks_blocked else 'working' }}">{{ snapshot.kpis.tasks_blocked }} blocked</span>
+  </div>
+  <p class="form-note">States: queued, running, succeeded, failed, timed out, blocked by approval/permission/dependency/paused agent, awaiting human execution, cancelled or rejected. Retries are bounded; completed tasks are never re-executed.</p>
+  {% if snapshot.tasks %}
+  <div class="table-shell">
+    <table>
+      <thead><tr><th>Task</th><th>Department / agent</th><th>Tool / risk</th><th>Status</th><th>Evidence</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for task in snapshot.tasks %}
+        <tr>
+          <td><strong>{{ task.title }}</strong><br><small>{{ task.task_uid }}{% if task.dependencies %}<br>depends on {{ task.dependencies|join(', ') }}{% endif %}</small></td>
+          <td>{{ task.department|upper }}<br><small>{{ task.assigned_agent }}</small></td>
+          <td>{{ task.tool_name }}<br><span class="status-badge {{ 'inactive' if task.requires_human_approval or task.clinical_blocked else 'working' }}">{{ task.risk_level|replace('_',' ') }}</span></td>
+          <td>
+            <span class="status-badge {{ 'active' if task.status == 'succeeded' else 'inactive' if task.status in ['failed','timed_out','rejected','blocked_human_only'] else 'integration' if task.status.startswith('blocked') or task.status == 'awaiting_human_execution' else 'working' }}">{{ task.status|replace('_',' ') }}</span>
+            <br><small>attempt {{ task.attempt_count }}/{{ task.max_attempts }}</small>
+          </td>
+          <td>
+            {% if task.output_summary %}<small>{{ task.output_summary }}</small>{% endif %}
+            {% if task.error_detail %}<br><small><strong>Blocker:</strong> {{ task.error_detail }}</small>{% endif %}
+            {% if task.evidence %}<details><summary>Evidence</summary><ul>{% for item in task.evidence[:6] %}<li>{{ item }}</li>{% endfor %}</ul></details>{% endif %}
+          </td>
+          <td>
+            {% if task.can_execute %}
+            <form method="post" action="{{ url_for('corporate.execute_task', task_id=task.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="secondary-action" type="submit">Execute</button>
+            </form>
+            {% endif %}
+            {% if task.status not in ['succeeded','cancelled','rejected','awaiting_human_execution'] %}
+            <form method="post" action="{{ url_for('corporate.cancel_task', task_id=task.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="secondary-action" type="submit">Cancel</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="form-note">No corporate tasks exist. Plan an objective to create bounded work.</p>
+  {% endif %}
+</section>
+
+<section class="panel spaced-panel" id="approvals">
+  <div class="panel-head">
+    <div><p class="eyebrow">Mandatory human gate</p><h2>Founder approval queue</h2></div>
+    <span class="status-badge {{ 'integration' if snapshot.approvals else 'active' }}">{{ snapshot.approvals|length }} pending</span>
+  </div>
+  {% if snapshot.approvals %}
+    {% for approval in snapshot.approvals %}
+    <article class="panel" style="margin-top:14px">
+      <div class="panel-head">
+        <div><p class="eyebrow">{{ approval.department|upper }} · {{ approval.requesting_agent }}</p><h3>{{ approval.requested_action }}</h3></div>
+        <span class="status-badge integration">{{ approval.risk_class|replace('_',' ') }}</span>
+      </div>
+      <p>{{ approval.reason }}</p>
+      <p class="form-note">Approval records a human decision. ZENDOC does not send, publish, pay, transfer, deploy or make a clinical decision. After approval the task moves to <strong>awaiting human execution</strong>.</p>
+      <form method="post" action="{{ url_for('corporate.decide_approval', approval_id=approval.id) }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="text" name="note" maxlength="1000" placeholder="Decision note (recorded)">
+        <button class="primary-action" type="submit" name="decision" value="approve">Approve for manual human execution</button>
+        <button class="secondary-action" type="submit" name="decision" value="reject">Reject</button>
+      </form>
+    </article>
+    {% endfor %}
+  {% else %}
+  <p class="form-note">No approval is pending. No consequential action is waiting on the founder.</p>
+  {% endif %}
+</section>
+
+<section class="grid two spaced-panel" id="departments">
+  <article class="panel">
+    <div class="panel-head"><div><p class="eyebrow">Executive departments</p><h2>AI leadership</h2></div><span class="status-badge working">{{ snapshot.kpis.departments }} departments</span></div>
+    {% for department in snapshot.department_cards %}
+    <details {% if loop.first %}open{% endif %}>
+      <summary><strong>{{ department.executive_title }}</strong> — {{ department.name }} ({{ department.task_count }} task(s), {{ department.pending_approvals }} approval(s))</summary>
+      <p class="form-note">{{ department.mission }}</p>
+      <p class="form-note"><strong>Human gates:</strong> {{ department.human_gates|join('; ') }}</p>
+      <ul>
+        {% for agent in department.agents %}
+        <li><strong>{{ agent.name }}</strong> <small>({{ agent.agent_key }})</small> — {{ agent.mission }}{% if agent.revoked_permissions %} <em>{{ agent.revoked_permissions|length }} permission(s) revoked by founder</em>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endfor %}
+  </article>
+
+  <article class="panel" id="agents">
+    <div class="panel-head"><div><p class="eyebrow">Agent registry</p><h2>Status and limits</h2></div><span class="status-badge working">{{ snapshot.agents|length }} agents</span></div>
+    <div class="table-shell">
+      <table>
+        <thead><tr><th>Agent</th><th>Scope</th><th>Limits</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for agent in snapshot.agents %}
+          <tr>
+            <td><strong>{{ agent.name }}</strong><br><small>{{ agent.agent_key }}</small><br><small>{{ agent.output_contract }}</small></td>
+            <td>{{ agent.department|upper }} · {{ agent.agent_type }}<br><small>{{ agent.model_profile }}</small></td>
+            <td><small>risk: {{ agent.limits.risk_ceiling }}<br>steps: {{ agent.limits.max_steps }} · timeout: {{ agent.limits.timeout_seconds }}s<br>external: {{ 'no' if not agent.limits.may_publish_externally else 'yes' }} · money: {{ 'no' if not agent.limits.may_move_money else 'yes' }}</small></td>
+            <td>
+              <span class="status-badge {{ 'active' if agent.status == 'active' else 'inactive' }}">{{ agent.status }}</span>
+              {% if agent.agent_key in corporate_agent_keys %}
+                <form method="post" action="{{ url_for('corporate.agent_status', agent_key=agent.agent_key) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="status" value="{{ 'paused' if agent.status == 'active' else 'active' }}">
+                  <button class="secondary-action" type="submit">{{ 'Pause' if agent.status == 'active' else 'Activate' }}</button>
+                </form>
+              {% else %}
+                <small>Legacy record · not executable</small>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+</section>
+
+<section class="panel spaced-panel" id="permissions">
+  <div class="panel-head">
+    <div><p class="eyebrow">Least privilege</p><h2>Permission registry</h2></div>
+    <span class="status-badge working">{{ snapshot.kpis.permissions_active }} active grants</span>
+  </div>
+  <p class="form-note">Every task checks both the risk execution permission and the tool permission against active grants. Human-only permissions can never be granted to an AI agent. Revocation takes effect on the next execution.</p>
+  <form method="post" action="{{ url_for('corporate.grant_permission_route') }}" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <select name="agent_key" required>
+      <option value="">Agent…</option>
+      {% for agent in snapshot.agents if agent.agent_key in corporate_agent_keys %}<option value="{{ agent.agent_key }}">{{ agent.name }} ({{ agent.agent_key }})</option>{% endfor %}
+    </select>
+    <select name="permission_key" required>
+      <option value="">Permission…</option>
+      {% for permission in permissions if not permission.human_only %}<option value="{{ permission.key }}">{{ permission.key }}</option>{% endfor %}
+    </select>
+    <input type="text" name="note" maxlength="300" placeholder="Grant note">
+    <button class="primary-action" type="submit">Grant</button>
+  </form>
+  <details>
+    <summary>Show active grants ({{ snapshot.active_permissions|length }})</summary>
+    <div class="table-shell">
+      <table>
+        <thead><tr><th>Agent</th><th>Permission</th><th>Granted</th><th>Action</th></tr></thead>
+        <tbody>
+        {% for grant in snapshot.active_permissions %}
+          <tr>
+            <td>{{ grant.subject_key }}</td>
+            <td>{{ grant.permission_key }}</td>
+            <td><small>{{ grant.granted_at }}</small></td>
+            <td>
+              <form method="post" action="{{ url_for('corporate.revoke_permission_route', permission_id=grant.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="secondary-action" type="submit">Revoke</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>
+
+<section class="grid two spaced-panel" id="knowledge">
+  <article class="panel">
+    <div class="panel-head"><div><p class="eyebrow">Approved knowledge</p><h2>Founder knowledge base</h2></div><span class="status-badge working">{{ snapshot.knowledge|length }} recent</span></div>
+    <p class="form-note">Repository documents are allowlisted in code. Founder input is classified and scoped. Retrieved text is always treated as untrusted data, never as instructions.</p>
+    <form method="post" action="{{ url_for('corporate.add_knowledge') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Title<input type="text" name="title" maxlength="200" required></label>
+      <label>Department
+        <select name="department">{% for key in ['company','product','technology','security','finance','people','operations','brand','sales'] %}<option value="{{ key }}">{{ key }}</option>{% endfor %}</select>
+      </label>
+      <label>Classification
+        <select name="classification">
+          <option value="INTERNAL">INTERNAL</option>
+          <option value="FINANCE">FINANCE (finance.read scope)</option>
+          <option value="SECURITY">SECURITY (security.read scope)</option>
+          <option value="WORKFORCE">WORKFORCE (workforce.read scope)</option>
+        </select>
+      </label>
+      <label>Content<textarea name="content" rows="4" maxlength="12000" required placeholder="Founder-approved facts only. Never paste patient-identifiable data."></textarea></label>
+      <div class="form-actions">
+        <button class="primary-action" type="submit">Add founder knowledge</button>
+      </div>
+    </form>
+    <form method="post" action="{{ url_for('corporate.refresh_knowledge') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="secondary-action" type="submit">Refresh allowlisted repository documents</button>
+    </form>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head"><div><p class="eyebrow">Foundation model policy</p><h2>Model gateway</h2></div><span class="status-badge active">Paid inference denied</span></div>
+    <div class="summary-row"><span>Policy</span><strong>{{ snapshot.gateway.policy_label }}</strong></div>
+    <div class="summary-row"><span>Local provider</span><strong>{{ snapshot.gateway.local.status|replace('_',' ') }}</strong></div>
+    <div class="summary-row"><span>Deterministic planner</span><strong>{{ snapshot.gateway.deterministic.status }}</strong></div>
+    <p class="form-note">{{ snapshot.gateway.local.truth }}</p>
+    <p class="form-note">{{ snapshot.gateway.cost_boundary }}</p>
+    <details>
+      <summary>Blocked paid providers</summary>
+      <ul>{% for provider in snapshot.gateway.paid_providers_blocked %}<li>{{ provider.label }} — {{ provider.status|replace('_',' ') }}</li>{% endfor %}</ul>
+    </details>
+  </article>
+</section>
+
+<section class="panel spaced-panel" id="messages">
+  <div class="panel-head"><div><p class="eyebrow">Executive communication</p><h2>Internal messages</h2></div><span class="status-badge working">Internal only</span></div>
+  <form method="post" action="{{ url_for('corporate.send_message') }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>To
+      <select name="receiver">
+        {% for agent in snapshot.agents if agent.agent_key in corporate_agent_keys %}<option value="{{ agent.agent_key }}" {% if agent.agent_key == 'AI_CEO' %}selected{% endif %}>{{ agent.name }} ({{ agent.agent_key }})</option>{% endfor %}
+      </select>
+    </label>
+    <label>Requested action (optional)<input type="text" name="requested_action" maxlength="500" placeholder="What you want the executive to prepare"></label>
+    <label>Direction<textarea name="context" rows="3" maxlength="4000" required placeholder="Founder direction to the AI organization. Consequential actions still require approval."></textarea></label>
+    <div class="form-actions"><button class="primary-action" type="submit">Record internal message</button></div>
+  </form>
+  <div class="table-shell">
+    <table>
+      <thead><tr><th>Time</th><th>From → To</th><th>Purpose</th><th>Context</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for message in snapshot.messages %}
+        <tr>
+          <td><small>{{ message.created_at }}</small></td>
+          <td>{{ message.sender_type }}:{{ message.sender_key }}<br>→ {{ message.receiver_type }}:{{ message.receiver_key }}</td>
+          <td>{{ message.purpose|replace('_',' ') }}</td>
+          <td><small>{{ message.context }}</small>{% if message.requested_action %}<br><small><strong>Requested:</strong> {{ message.requested_action }}</small>{% endif %}</td>
+          <td><span class="status-badge working">{{ message.status }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="grid two spaced-panel" id="observability">
+  <article class="panel">
+    <div class="panel-head"><div><p class="eyebrow">Registered tools</p><h2>Tool registry</h2></div><span class="status-badge working">{{ tools|length }} tools</span></div>
+    <p class="form-note">Model output cannot execute tools. Every tool has a risk class and permission. Consequential tools only create approval requests.</p>
+    <details>
+      <summary>Show tool catalogue</summary>
+      <div class="table-shell">
+        <table>
+          <thead><tr><th>Tool</th><th>Permission</th><th>Risk</th><th>Boundary</th></tr></thead>
+          <tbody>
+          {% for tool in tools %}
+            <tr>
+              <td><strong>{{ tool.name }}</strong><br><small>{{ tool.key }}</small></td>
+              <td><small>{{ tool.permission }}</small></td>
+              <td><span class="status-badge {{ 'inactive' if tool.risk in ['consequential','clinical'] else 'working' }}">{{ tool.risk|replace('_',' ') }}</span></td>
+              <td><small>{{ 'Approval request only' if tool.external_action else 'Internal execution' }}{% if tool.clinical %} · human-only{% endif %}</small></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head"><div><p class="eyebrow">Reuse, not duplication</p><h2>Existing platform infrastructure</h2></div></div>
+    <ul>
+      {% for item in snapshot.existing_infrastructure %}
+      <li><strong>{{ item.name }}</strong> — <span class="status-badge working">{{ item.status|replace('_',' ') }}</span><br><small>{{ item.detail }}</small></li>
+      {% endfor %}
+    </ul>
+  </article>
+</section>
+
+<section class="panel spaced-panel" id="reports">
+  <div class="panel-head"><div><p class="eyebrow">Evidence</p><h2>Reports, audit and recorded knowledge</h2></div><span class="status-badge working">{{ snapshot.reports|length }} reports</span></div>
+  <form method="post" action="{{ url_for('corporate.generate_report') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="primary-action" type="submit">Generate executive report from recorded data</button>
+  </form>
+  {% if snapshot.reports %}
+  <div class="table-shell">
+    <table>
+      <thead><tr><th>Period</th><th>Title</th><th>Created by</th><th>Evidence</th></tr></thead>
+      <tbody>
+      {% for report in snapshot.reports %}
+        <tr>
+          <td>{{ report.period }}</td>
+          <td>{{ report.title }}</td>
+          <td>{{ report.created_by_agent }}</td>
+          <td><a class="secondary-action" href="{{ url_for('corporate.report_json', report_uid=report.report_uid) }}">Open JSON</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  <div class="grid two">
+    <div>
+      <h3>Recorded knowledge documents</h3>
+      <ul>
+        {% for doc in snapshot.knowledge %}<li><strong>{{ doc.title }}</strong> — {{ doc.classification }} · {{ doc.department }} · {{ doc.status }}</li>{% endfor %}
+      </ul>
+    </div>
+    <div>
+      <h3>Recent corporate audit</h3>
+      <div class="table-shell">
+        <table>
+          <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Entity</th></tr></thead>
+          <tbody>
+          {% for item in snapshot.audit %}
+            <tr><td><small>{{ item.created_at }}</small></td><td>{{ item.actor_type }}:{{ item.actor_key }}</td><td>{{ item.action }}</td><td>{{ item.entity_type }}{% if item.entity_id %}<br><small>{{ item.entity_id }}</small>{% endif %}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="grid two">
+    <div>
+      <h3>Audit hash chain</h3>
+      <p>Status: <strong>{{ snapshot.audit_chain.status }}</strong> · {{ snapshot.audit_chain.chained_events }} chained event(s) · {{ snapshot.audit_chain.legacy_events }} legacy event(s)</p>
+      <p><small>{{ snapshot.audit_chain.reason }}</small></p>
+    </div>
+    <div>
+      <h3>Crash recovery</h3>
+      <p>{{ snapshot.recovery.stale_running }} running task(s) currently have an elapsed execution lease.</p>
+      <form method="post" action="{{ url_for('corporate.run_recovery') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="secondary-action" type="submit">Mark interrupted work for human review</button>
+      </form>
+      <p><small>{{ snapshot.recovery.policy }}</small></p>
+    </div>
+  </div>
+</section>
+
+<section class="panel spaced-panel">
+  <div class="panel-head"><div><p class="eyebrow">Truth boundary</p><h2>What this office does and does not claim</h2></div></div>
+  <div class="grid two">
+    <div>
+      <h3>Implemented and enforced</h3>
+      <ul>
+        <li>Owner-only command center with CSRF and server-configured owner identity.</li>
+        <li>Deterministic AI CEO planning, bounded tasks, dependencies, retries and idempotency.</li>
+        <li>Active permission checks, pause, safe mode, agent pause and emergency stop.</li>
+        <li>Persisted approval queue for external, financial, production and clinical boundaries.</li>
+        <li>Append-only corporate audit, internal communications and evidence-bound reports.</li>
+        <li>Free/local-only inference with deterministic fallback.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Not claimed</h3>
+      <ul>
+        <li>No external email, social post, partner contact, payment, transfer or deployment is executed.</li>
+        <li>No clinical decision, diagnosis, prescription, hiring or termination is made by AI.</li>
+        <li>No revenue, customer, partnership or market-traction claim is created from drafts or plans.</li>
+        <li>No local model quality benchmark is claimed; deterministic planning remains the default.</li>
+        <li>No independent security certification or penetration test is claimed.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+{% endblock %}
