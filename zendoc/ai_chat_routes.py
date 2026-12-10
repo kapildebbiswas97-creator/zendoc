@@ -5,7 +5,12 @@ ZendocIntelligence engine. It does not add autonomous clinical actions.
 """
 from __future__ import annotations
 
-from flask import Blueprint, g, redirect, render_template, request, url_for
+import os
+import secrets
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from flask import Blueprint, abort, g, jsonify, redirect, render_template, request, session, url_for
 
 from .ai_types import IntelligenceResult
 from .db import get_db, now_iso
@@ -143,7 +148,7 @@ def _doctor_scope(result, message):
     return result
 
 
-def _log_interaction(user_id, conversation_id, message, result, latency_ms, mode):
+def _log_interaction(user_id, conversation_id, message, result, latency_ms, mode, *, commit=True):
     db = get_db()
     db.execute(
         """
@@ -171,7 +176,129 @@ def _log_interaction(user_id, conversation_id, message, result, latency_ms, mode
         "UPDATE ai_conversations SET last_intent=?,updated_at=? WHERE id=? AND user_id=?",
         (result.intent, now_iso(), conversation_id, user_id),
     )
+    if commit:
+        db.commit()
+
+
+def _sdk_csrf_required():
+    token = str(request.headers.get("X-CSRF-Token") or "")
+    if not token or not secrets.compare_digest(token, str(session.get("csrf_token") or "")):
+        abort(400, "Invalid request token")
+
+
+def _public_sdk_message(value):
+    from .slm import classify_privacy
+
+    text = " ".join(str(value or "").split())
+    return bool(text) and len(text) <= 3000 and classify_privacy(text, "navigation_help") == "PUBLIC"
+
+
+@bp.post("/api/v1/ai/sdk/prepare")
+@login_required
+def prepare_sdk_chat():
+    """Authorize public-only ZENDOC AI context before any cloud inference."""
+    _sdk_csrf_required()
+    if request.headers.get("Origin") and request.headers.get("Origin") != request.host_url.rstrip("/"):
+        abort(403, "Cross-origin AI requests are not allowed")
+    body = request.get_json(silent=True) or {}
+    message = " ".join(str(body.get("message") or "").split())
+    if body.get("mode") != "zendoc" or not _public_sdk_message(message):
+        return jsonify({"error": "Cloud AI is limited to public, non-personal ZENDOC questions."}), 422
+
+    db = get_db()
+    recent = db.execute(
+        "SELECT COUNT(*) AS total FROM ai_sdk_requests WHERE user_id=? AND created_at>=?",
+        (g.user["id"], (datetime.now(timezone.utc) - timedelta(days=1)).isoformat(timespec="seconds")),
+    ).fetchone()
+    if int(recent["total"] or 0) >= 20:
+        return jsonify({"error": "The online AI daily request limit has been reached."}), 429
+    conversation = _conversation_for_user(body.get("conversation_id"), g.user["id"])
+    if body.get("conversation_id") and conversation is None:
+        abort(404)
+    if conversation is not None:
+        if _conversation_mode(conversation) != "zendoc":
+            abort(403)
+        prior = _history(g.user["id"], conversation["id"])
+        for item in prior:
+            if not _public_sdk_message(item["input_text"]):
+                return jsonify({"error": "This conversation contains private or health information. Continue with the ZENDOC local safety path."}), 422
+    else:
+        conversation = _create_conversation(g.user["id"], message, "zendoc")
+
+    request_id = str(uuid.uuid4())
+    db.execute(
+        "INSERT INTO ai_sdk_requests (id,user_id,conversation_id,input_text,status,created_at) VALUES (?,?,?,?,'prepared',?)",
+        (request_id, g.user["id"], conversation["id"], message, now_iso()),
+    )
     db.commit()
+
+    history = []
+    for item in _history(g.user["id"], conversation["id"]):
+        history.extend((
+            {"role": "user", "content": item["input_text"]},
+            {"role": "assistant", "content": item["output_text"]},
+        ))
+    history.append({"role": "user", "content": message})
+    from .slm import retrieve_approved_knowledge
+
+    return jsonify({
+        "request_id": request_id,
+        "conversation_id": conversation["id"],
+        "messages": history[-20:],
+        "knowledge": retrieve_approved_knowledge(message, "navigation_help", limit=3),
+        "provider": "Google Gemini API",
+        "model": "gemini-3.5-flash-lite",
+    })
+
+
+@bp.post("/api/v1/ai/sdk/complete")
+@login_required
+def complete_sdk_chat():
+    """Persist a completed online response to the owner's existing chat history."""
+    _sdk_csrf_required()
+    body = request.get_json(silent=True) or {}
+    request_id = str(body.get("request_id") or "")
+    output = str(body.get("output") or "").strip()
+    provider = str(body.get("provider") or "")
+    model = str(body.get("model") or "")
+    if not request_id or len(output) > 20000 or not output:
+        abort(400, "Invalid completion")
+    if provider != "google" or model != "gemini-3.5-flash-lite":
+        abort(400, "Unapproved model route")
+
+    db = get_db()
+    record = db.execute(
+        "SELECT * FROM ai_sdk_requests WHERE id=? AND user_id=?",
+        (request_id, g.user["id"]),
+    ).fetchone()
+    if record is None:
+        abort(404)
+    if record["status"] == "completed":
+        return jsonify({"ok": True, "idempotent": True})
+    if record["status"] != "prepared":
+        abort(409)
+
+    from .ai_types import IntelligenceResult
+
+    result = IntelligenceResult(
+        intent="general_platform_question",
+        urgency="routine",
+        message=output,
+        provider=f"google:{model}",
+        success=True,
+        conversation_id=record["conversation_id"],
+        model_metadata={"provider": "google", "model": model, "sdk": "vercel-ai-sdk"},
+    )
+    claimed = db.execute(
+        "UPDATE ai_sdk_requests SET status='completed',provider=?,model=?,completed_at=? WHERE id=? AND user_id=? AND status='prepared'",
+        (provider, model, now_iso(), request_id, g.user["id"]),
+    )
+    if claimed.rowcount != 1:
+        db.rollback()
+        abort(409)
+    _log_interaction(g.user["id"], record["conversation_id"], record["input_text"], result, 0, "zendoc", commit=False)
+    db.commit()
+    return jsonify({"ok": True, "conversation_id": record["conversation_id"]})
 
 
 @bp.route("/ai", methods=("GET", "POST"))
@@ -225,4 +352,5 @@ def chat_home():
         history=history,
         draft=draft,
         source_context=source_context,
+        online_ai_enabled=(os.environ.get("ZENDOC_AI_FREE_TIER_ONLY", "").lower() == "true" and bool(os.environ.get("GOOGLE_GENERATIVE_AI_API_KEY"))),
     )

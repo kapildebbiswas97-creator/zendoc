@@ -20,3 +20,7 @@
 | Full Python suite | FAILED / PARTIALLY BLOCKED | 1,466 passed, 38 failed with three PostgreSQL modules excluded; full collection has 3 psycopg/libpq load errors. See `TEST_RESULTS.md`. |
 
 Keep persistence verification false until PostgreSQL migrations, authorization, restart survival, backup and restore pass. No production deployment or live service acceptance is claimed.
+
+## Online AI branch delta (2026-12-11)
+
+This branch adds opt-in Vercel AI SDK chat and structured-output endpoints. They are not active in the connected Vercel preview because no Google key or free-tier-only confirmation is configured. The Vercel branch-specific environment currently lacks `DATABASE_URL`; no live model, PostgreSQL, or preview acceptance was verified. The project still requires the original release gates and integrations above. No production environment values were changed.

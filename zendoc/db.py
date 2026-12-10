@@ -302,6 +302,19 @@ def init_db():
         );
         CREATE INDEX IF NOT EXISTS idx_ai_conversations_user ON ai_conversations(user_id, updated_at);
 
+        CREATE TABLE IF NOT EXISTS ai_sdk_requests (
+            id TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            conversation_id INTEGER NOT NULL REFERENCES ai_conversations(id) ON DELETE CASCADE,
+            input_text TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'prepared' CHECK(status IN ('prepared','completed','failed')),
+            provider TEXT,
+            model TEXT,
+            created_at TEXT NOT NULL,
+            completed_at TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_ai_sdk_requests_user ON ai_sdk_requests(user_id, created_at);
+
         CREATE TABLE IF NOT EXISTS api_tokens (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

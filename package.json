@@ -1,8 +1,19 @@
 {
-  "name": "zendoc-vercel-gateway",
+  "name": "zendoc-online-ai",
   "private": true,
+  "type": "module",
+  "dependencies": {
+    "@ai-sdk/google": "4.0.137",
+    "ai": "7.1.4",
+    "zod": "4.6.7"
+  },
+  "scripts": {
+    "build": "tsc --noEmit"
+  },
   "devDependencies": {
-    "@vercel/config": "0.7.2"
+    "@types/node": "24.10.2",
+    "@vercel/config": "0.7.2",
+    "typescript": "5.9.3"
   },
   "engines": {
     "node": "24.x"

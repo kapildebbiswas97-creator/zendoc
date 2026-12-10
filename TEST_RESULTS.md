@@ -14,3 +14,21 @@
 | Build / live database / external services / restart / backup restore / real users | NOT RUN or BLOCKED | No deployment-equivalent build, usable PostgreSQL, configured external credentials/services, restore target, or two-user acceptance environment. |
 
 The broad Python run took about 29m36s. It was not rerun after the persistence config/test correction. Corporate and release-gate tests were rerun together after the correction.
+
+## Online AI branch verification (2026-12-11)
+
+**Run context:** isolated worktree `C:\Users\SAMSUNG USER\.codex\worktrees\online-ai-automation\zendoc`, branch `codex/online-ai-automation-20261211`, base `cdb6eadd1a196f1e286b6277f8068ce1d2aeb156`.
+
+| Check | Result | Evidence |
+|---|---|---|
+| `npm install --ignore-scripts --no-audit --no-fund` | PASS | Installed pinned dependencies; generated `package-lock.json`. |
+| `npm run build` | PASS | TypeScript type check; exit code 0. |
+| Python AST parse (`zendoc/ai_chat_routes.py`, `zendoc/db.py`, new boundary tests) | PASS | All parsed successfully. |
+| Direct authenticated AI boundary smoke | PASS | Public context prepared, completion persisted once, retry returned idempotent success; exit code 0. |
+| `tests/test_ai_sdk_boundary.py` | PARTIAL | All three test cases reached `... [100%]`; pytest did not return a summary/exit code under this Windows runner. Not counted as a confirmed green suite. |
+| Existing `tests/test_ai_chat_v2.py` | PARTIAL | Four test markers reached; runner did not return a summary/exit code. |
+| Full Python suite | NOT COMPLETED | Attempt produced no collection/test output within the execution window and was stopped. Earlier baseline evidence remains: 1,466 passed / 38 failed when ignoring three PostgreSQL import modules; collection had three psycopg/libpq DLL errors. No failing assertions were weakened or skipped in this branch. |
+| Google inference, streaming, model tool call, structured generation | BLOCKED | No Google key/free-tier project is configured. |
+| Vercel preview acceptance | NOT RUN | Branch not yet deployed; no preview PostgreSQL/AI variables. |
+
+The direct smoke proves the Flask authorization/persistence boundary only. It does not prove real provider behavior or a full pytest pass.

@@ -64,6 +64,7 @@
       {% if source_context %}<div class="ai-context-chip" role="status">Opened from {{ source_context.replace('_',' ')|title }} · edit before sending</div>{% endif %}
       <h1 id="ai-chat-title">{{ 'Doctor AI' if mode == 'doctor' else 'ZENDOC AI' }}</h1>
       <p class="section-copy">{{ 'Safety-first educational guidance for symptoms, reports, medicines and deciding what kind of care to seek. It does not diagnose or prescribe.' if mode == 'doctor' else 'One conversation at a time, with your previous chats kept separate.' }}</p>
+      {% if mode == 'zendoc' and online_ai_enabled %}<p class="form-note" id="ai-provider-status" role="status">Online model ready: Google · gemini-3.5-flash-lite. Public questions only; private and health content stays on ZENDOC.</p>{% elif mode == 'zendoc' %}<p class="form-note">Online model is disabled. ZENDOC will use its clearly identified local guidance path.</p>{% endif %}
     </header>
 
     {% if mode == 'zendoc' %}
@@ -131,6 +132,72 @@
     if (end && {{ 'true' if history else 'false' }}) end.scrollIntoView({block:'end'});
     const box = document.getElementById('assistant-message');
     if (box) box.focus();
+
+    const onlineAiEnabled = {{ 'true' if online_ai_enabled and mode == 'zendoc' else 'false' }};
+    const form = document.querySelector('.ai-chat-composer');
+    if (!form || !onlineAiEnabled) return;
+    form.addEventListener('submit', async function (event) {
+      if (form.dataset.localFallback === 'true') return;
+      event.preventDefault();
+      const input = document.getElementById('assistant-message');
+      const button = form.querySelector('button[type="submit"]');
+      const message = input.value.trim();
+      if (!message) return;
+      button.disabled = true;
+      input.disabled = true;
+      const thread = document.getElementById('ai-chat-thread');
+      const userTurn = document.createElement('article');
+      userTurn.className = 'ai-chat-turn user';
+      userTurn.innerHTML = '<div class="ai-chat-bubble"><span class="ai-chat-meta">You</span></div>';
+      userTurn.querySelector('.ai-chat-bubble').append(document.createTextNode(message));
+      thread.append(userTurn);
+      const assistantTurn = document.createElement('article');
+      assistantTurn.className = 'ai-chat-turn assistant';
+      assistantTurn.innerHTML = '<div class="ai-chat-bubble"><span class="ai-chat-meta">ZENDOC AI · connecting</span></div>';
+      thread.append(assistantTurn);
+      const bubble = assistantTurn.querySelector('.ai-chat-bubble');
+      const status = document.getElementById('ai-provider-status');
+      try {
+        const csrf = form.querySelector('[name="csrf_token"]').value;
+        const conversation = form.querySelector('[name="conversation_id"]');
+        const response = await fetch('/api/ai/chat', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf},
+          body: JSON.stringify({message, csrf_token: csrf, mode: 'zendoc', conversation_id: conversation ? Number(conversation.value) : null}),
+        });
+        if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Provider request failed (' + response.status + ').');
+        const provider = response.headers.get('x-zendoc-provider') || 'unknown';
+        const model = response.headers.get('x-zendoc-model') || 'unknown';
+        bubble.querySelector('.ai-chat-meta').textContent = 'ZENDOC AI · ' + provider + ' · ' + model;
+        if (status) status.textContent = 'Using actual model: ' + provider + ' · ' + model;
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let answer = '';
+        while (true) {
+          const part = await reader.read();
+          answer += decoder.decode(part.value || new Uint8Array(), {stream: !part.done});
+          bubble.dataset.answer = answer;
+          const meta = bubble.querySelector('.ai-chat-meta');
+          bubble.replaceChildren(meta, document.createTextNode(answer));
+          if (part.done) break;
+        }
+        const id = response.headers.get('x-zendoc-conversation-id');
+        if (id) window.location.assign('/ai?mode=zendoc&conversation_id=' + encodeURIComponent(id));
+      } catch (error) {
+        assistantTurn.classList.add('ai-chat-error');
+        bubble.replaceChildren(document.createTextNode('Online model failed: ' + (error.message || 'provider unavailable') + ' No paid or hidden fallback was attempted. '));
+        const fallback = document.createElement('button');
+        fallback.type = 'button';
+        fallback.className = 'secondary-action';
+        fallback.textContent = 'Continue with local guidance';
+        fallback.addEventListener('click', function () { form.dataset.localFallback = 'true'; input.disabled = false; button.disabled = false; form.requestSubmit(); });
+        bubble.append(fallback);
+        if (status) status.textContent = 'Online model unavailable; no response was generated.';
+        button.disabled = false;
+        input.disabled = false;
+      }
+    });
   });
 </script>
 {% endblock %}
