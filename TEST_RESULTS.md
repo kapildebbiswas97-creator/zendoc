@@ -30,6 +30,6 @@ The broad Python run took about 29m36s. It was not rerun after the persistence c
 | Existing `tests/test_ai_chat_v2.py` | PARTIAL | Four test markers reached; runner did not return a summary/exit code. |
 | Full Python suite | NOT COMPLETED | Attempt produced no collection/test output within the execution window and was stopped. Earlier baseline evidence remains: 1,466 passed / 38 failed when ignoring three PostgreSQL import modules; collection had three psycopg/libpq DLL errors. No failing assertions were weakened or skipped in this branch. |
 | Google inference, streaming, model tool call, structured generation | BLOCKED | No Google key/free-tier project is configured. |
-| Vercel preview acceptance | FAILED / PARTIAL | Initial Git build was ready, API functions routed, Flask runtime failed on the read-only path; corrective commit and redeployment are pending. |
+| Vercel preview acceptance | PARTIAL | Follow-up commit `066272a` is READY; `/` and `/corporate` return 200, AI POST-only routes return 405 on GET. No DB/provider/authenticated-flow verification. |
 
 The direct smoke proves the Flask authorization/persistence boundary only. It does not prove real provider behavior or a full pytest pass.

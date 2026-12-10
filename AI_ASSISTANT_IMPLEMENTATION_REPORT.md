@@ -20,6 +20,7 @@
 - `npm run build` (TypeScript type check): passed, exit code 0.
 - Python AST syntax checks: passed.
 - Direct authenticated route smoke: prepare returned curated context; completion persisted once; retry returned idempotent success.
+- Vercel preview startup/routing: follow-up deployment returned HTTP 200 for `/` and `/corporate`; both online AI paths route as POST-only functions. Unauthenticated corporate access resolves to sign-in.
 - Three focused pytest cases reached `... [100%]`, but the Windows test command did not return a final summary/exit code. They are not counted as a confirmed green suite.
 - No Google key is configured. Real model inference, streaming against Google, tool invocation by a model, structured generation, provider outage behavior, and preview runtime are untested.
 - Conversation history is user-specific; this does not implement a separate long-term memory store. Web retrieval and citations from external sources are not implemented.
