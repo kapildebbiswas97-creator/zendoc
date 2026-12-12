@@ -1,22 +1,23 @@
 # External Integration Verification
 
-No external integrations were independently verified in this acceptance run. The local app's integration probes were not executed. No secrets were read, no paid APIs were called, and no production endpoint or live person was contacted.
+**Branch:** `codex/zendoc-unified-platform-20261212`  
+**Environment:** Local tests only; no production services or production data
 
-| Probe | Verification status | Exact blocker / safe next action |
-|---|---|---|
-| PostgreSQL/database | BLOCKED | No explicitly disposable PostgreSQL instance was available. Provision a non-production test database with supported extensions; identify host/project/database without exposing its URL in logs; then run migrations and isolation tests. |
-| SMTP/email | BLOCKED | No authorized disposable SMTP sink. Configure a local sink such as a developer-owned test mailbox only after explicitly identifying it; verify delivery and duplicate handling without contacting patients. |
-| Object storage | BLOCKED | No disposable storage bucket configured. Provision a non-production bucket and verify upload, authorization, retention, restore and deletion before calling Blob/storage complete. |
-| Razorpay/payment | BLOCKED | No payment sandbox authorization/credentials. Supply a sandbox account through a secure runtime channel, then verify signatures, duplicate webhooks, refunds and reconciliation without real charges. |
-| Official/public data | BLOCKED | No authorized public-service integration tenant or authenticated transaction endpoint was identified. A public-data catalog or form is not an official transaction. Obtain the relevant agency sandbox/onboarding. |
-| TURN/telehealth | BLOCKED | No two-device call test and TURN credentials. Configure an isolated call test environment; verify media connection and teardown between separate synthetic users. |
-| Places/provider discovery | BLOCKED | The live discovery probe may incur charges and was not authorized. Use a provider sandbox or a free explicitly authorized endpoint; independently verify identity/address and keep availability separate from discovery. |
-| AI model runtime | BLOCKED | No model-provider request was made or independently verified. The local deterministic fallback is not model execution evidence. If authorized, configure a no-cost/local or approved sandbox provider and verify provider/model identifiers, refusal and PHI boundaries. |
+## Result
 
-## Healthcare partner and government connections
+No external integration returned an independently verified live or sandbox result. Registration in source code, route rendering, local task completion, deterministic fallback behavior, or a test double is not evidence that a partner accepted a request.
 
-ABDM/ABHA, HPR/HFR, PM-JAY and state schemes, health-record exchange, NHCX, LIC, insurers/TPAs, hospital/provider systems, labs, pharmacy stock/fulfilment, emergency dispatch, telemedicine, payment, messaging and government digital-identity transactions remain unverified as external integrations. The source contains ZENDOC-owned interfaces and planning/workflow components, but no authorized external response or independently verified transaction was captured here.
+| Integration | Status | Actual evidence in this run | Required for independent verification |
+|---|---|---|---|
+| PostgreSQL/Supabase and RLS | BLOCKED | Migration artifacts and unit tests only; no PostgreSQL client, server, container runtime, or identified disposable database | Disposable non-production PostgreSQL project and migration/role/RLS/persistence tests |
+| SMTP/email | BLOCKED | No external email sent | Authorized disposable SMTP sink and delivery/read-back tests |
+| Vercel Blob/object storage | PARTIAL | The local signer regression suite passed 8 tests; no live bucket upload, download, deletion, or restore | Disposable storage bucket and end-to-end object lifecycle test |
+| Payment gateway | BLOCKED | No provider call, webhook, charge, refund, or settlement | Authorized payment sandbox and signature/idempotency/reconciliation tests |
+| Provider/place discovery | BLOCKED | No live provider/place result independently checked; potential-cost request not authorized | No-cost sandbox or explicit cost authorization and authoritative result verification |
+| TURN/telehealth | BLOCKED | No two-device media session | Authorized TURN test endpoint and two synthetic devices |
+| AI model provider | BLOCKED | No model-provider call; local deterministic path is not provider evidence | Authorized no-cost/local model or sandbox, provider/model identity and safety checks |
+| Government/ABDM/ABHA, PM-JAY, insurer/TPA/NHCX and provider systems | BLOCKED | No authorized integration tenant or authoritative response | Official onboarding and test tenant, consent/authorization, response and transaction read-back |
 
-## No fabricated completion
+Healthcare RAG/document ingestion is **NOT TESTED**; there was no authorized document corpus, embedding provider, or retrieval store exercised.
 
-An internal task, local database row, HTTP 200 response, source registry entry, public-source discovery result, or UI handoff does not establish that an external provider accepted a booking, insurer approved a claim, government service completed a transaction, medicine was in stock, delivery occurred, payment settled, call connected, email was delivered, or model provider answered. Each remains blocked until a permitted test environment returns authoritative evidence that can be correlated and read back.
+No paid API, unexpected spend, real purchase, real booking, claim submission, patient notification, or production endpoint was used. The matrix and next actions are in [INTEGRATION_ACCEPTANCE_MATRIX.md](INTEGRATION_ACCEPTANCE_MATRIX.md).
