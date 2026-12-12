@@ -1,13 +1,13 @@
 {
   "generated_from": "current integration worktree source; no app import or external calls",
   "branch": "codex/zendoc-unified-platform-20261212",
-  "route_count": 609,
-  "python_module_count": 287,
-  "python_source_file_count_repository_wide": 585,
-  "test_file_count": 262,
+  "route_count": 610,
+  "python_module_count": 290,
+  "python_source_file_count_repository_wide": 596,
+  "test_file_count": 267,
   "template_count": 113,
-  "frontend_static_asset_count": 53,
-  "declared_database_table_count": 190,
+  "frontend_static_asset_count": 54,
+  "declared_database_table_count": 193,
   "registered_specialist_agent_count": 27,
   "corporate_agent_count_from_declarative_registry": 33,
   "route_namespace_counts": {
@@ -91,7 +91,7 @@
     "milestone82_routes:GET": 3,
     "milestone82_routes:POST": 6,
     "milestone8_routes:GET": 11,
-    "milestone8_routes:POST": 14,
+    "milestone8_routes:POST": 15,
     "neo_analytics_routes:GET": 1,
     "network_site_routes:GET": 5,
     "network_site_routes:POST": 4,
@@ -158,7 +158,7 @@
     "api/overview.json": 1,
     "api/v1/account": 2,
     "api/v1/admin": 88,
-    "api/v1/agent": 15,
+    "api/v1/agent": 16,
     "api/v1/ai": 6,
     "api/v1/ai-evidence-passports": 2,
     "api/v1/ambulance": 2,
@@ -2818,7 +2818,10 @@
         "flask",
         "recorded"
       ],
-      "tests_referencing_handler_or_module": [],
+      "tests_referencing_handler_or_module": [
+        "tests/test_shared_execution_journal_v1.py",
+        "tests/test_unified_execution_service_v1.py"
+      ],
       "templates_referencing_endpoint": [
         "templates/corporate/command_center.html"
       ],
@@ -2838,7 +2841,10 @@
         "flask",
         "recorded"
       ],
-      "tests_referencing_handler_or_module": [],
+      "tests_referencing_handler_or_module": [
+        "tests/test_shared_execution_journal_v1.py",
+        "tests/test_unified_execution_service_v1.py"
+      ],
       "templates_referencing_endpoint": [
         "templates/corporate/command_center.html"
       ],
@@ -2980,7 +2986,9 @@
         "flask",
         "recorded"
       ],
-      "tests_referencing_handler_or_module": [],
+      "tests_referencing_handler_or_module": [
+        "tests/test_shared_execution_journal_v1.py"
+      ],
       "templates_referencing_endpoint": [
         "templates/corporate/command_center.html"
       ],
@@ -3000,7 +3008,9 @@
         "flask",
         "recorded"
       ],
-      "tests_referencing_handler_or_module": [],
+      "tests_referencing_handler_or_module": [
+        "tests/test_unified_execution_service_v1.py"
+      ],
       "templates_referencing_endpoint": [
         "templates/corporate/command_center.html"
       ],
@@ -7591,6 +7601,25 @@
     },
     {
       "method": "POST",
+      "path": "/api/v1/agent/tasks/<int:task_id>/cancel",
+      "endpoint": "zendoc.milestone8_routes.api_cancel_agent_task",
+      "handler": "api_cancel_agent_task",
+      "backend_file": "zendoc/milestone8_routes.py",
+      "blueprint_or_namespace": "milestone8_routes",
+      "frontend_templates": [],
+      "database_tables_in_backend_module": [
+        "__future__",
+        "agent_task_attempts",
+        "flask"
+      ],
+      "tests_referencing_handler_or_module": [
+        "tests/test_milestone8.py"
+      ],
+      "templates_referencing_endpoint": [],
+      "mapping_status": "source-derived; test links are heuristic references, not coverage proof"
+    },
+    {
+      "method": "POST",
       "path": "/api/v1/agent/tasks/<int:task_id>/execute",
       "endpoint": "zendoc.milestone8_routes.api_execute_agent_task",
       "handler": "api_execute_agent_task",
@@ -10823,6 +10852,7 @@
         "tests/test_pilot_operations_v1.py",
         "tests/test_pilot_readiness_v1.py",
         "tests/test_pilot_system_telemetry_v1.py",
+        "tests/test_postgres_foundation_v1.py",
         "tests/test_postgres_restore_env_v1.py",
         "tests/test_premium_shell_connect_v1.py",
         "tests/test_product_restoration_v1.py",
@@ -10846,6 +10876,7 @@
         "tests/test_scale_readiness_v1.py",
         "tests/test_security_hardening_v3.py",
         "tests/test_selection_demo_truth_v1.py",
+        "tests/test_shared_execution_journal_v1.py",
         "tests/test_specialist_adversarial_v1.py",
         "tests/test_specialist_execution_v2.py",
         "tests/test_startup_analytics_v1.py",
@@ -10859,6 +10890,7 @@
         "tests/test_system_intelligence_routes.py",
         "tests/test_transport_partner_fulfilment_v1.py",
         "tests/test_trusted_contact_import_v1.py",
+        "tests/test_unified_execution_service_v1.py",
         "tests/test_user_activation_funnel_v1.py"
       ],
       "templates_referencing_endpoint": [
@@ -13960,6 +13992,7 @@
         "tests/test_public_provider_verification_gate_v1.py",
         "tests/test_specialist_agent_os_browser_persistence_v1.py",
         "tests/test_specialist_agent_os_v1.py",
+        "tests/test_specialist_durable_dispatch_v1.py",
         "tests/test_specialist_workflow_persistence_v1.py",
         "tests/test_stitch_refresh_assets.py",
         "tests/test_submission_care_flow_v1.py",
@@ -14549,9 +14582,11 @@
         "tests/test_request_fulfilment_truth_v1.py",
         "tests/test_rural_global_search_bridge_v1.py",
         "tests/test_security_hardening_v3.py",
+        "tests/test_shared_execution_journal_v1.py",
         "tests/test_showcase_v1.py",
         "tests/test_software_completion_gate_v1.py",
         "tests/test_specialist_adversarial_v1.py",
+        "tests/test_specialist_durable_dispatch_v1.py",
         "tests/test_specialist_execution_v2.py",
         "tests/test_specialist_workflow_persistence_v1.py",
         "tests/test_startup_analytics_v1.py",
@@ -14563,6 +14598,7 @@
         "tests/test_submitter_decision_integrity_v1.py",
         "tests/test_supabase_postgres_integration_v1.py",
         "tests/test_telehealth_truth_v1.py",
+        "tests/test_unified_execution_service_v1.py",
         "tests/test_universal_health_search_v1.py",
         "tests/test_user_activation_funnel_v1.py",
         "tests/test_vercel_oci_gateway_v2.py",
@@ -15238,6 +15274,7 @@
         "tests/test_specialist_adversarial_v1.py",
         "tests/test_specialist_agent_os_browser_persistence_v1.py",
         "tests/test_specialist_agent_os_v1.py",
+        "tests/test_specialist_durable_dispatch_v1.py",
         "tests/test_specialist_execution_v2.py",
         "tests/test_specialist_workflow_persistence_v1.py",
         "tests/test_startup_funnels_v1.py",
@@ -15477,6 +15514,7 @@
         "tests/test_specialist_adversarial_v1.py",
         "tests/test_specialist_agent_os_browser_persistence_v1.py",
         "tests/test_specialist_agent_os_v1.py",
+        "tests/test_specialist_durable_dispatch_v1.py",
         "tests/test_specialist_execution_v2.py",
         "tests/test_specialist_workflow_persistence_v1.py",
         "tests/test_startup_funnels_v1.py",
@@ -15740,13 +15778,15 @@
         "tests/test_public_launch_v1.py",
         "tests/test_referral_os_v1.py",
         "tests/test_security_hardening_v3.py",
+        "tests/test_specialist_durable_dispatch_v1.py",
         "tests/test_specialist_execution_v2.py",
         "tests/test_startup_analytics_v1.py",
         "tests/test_state_source_wave_b_v1.py",
         "tests/test_state_source_wave_c_v1.py",
         "tests/test_stitch_refresh_assets.py",
         "tests/test_submission_smoke_matrix_v1.py",
-        "tests/test_trusted_contact_import_v1.py"
+        "tests/test_trusted_contact_import_v1.py",
+        "tests/test_unified_execution_service_v1.py"
       ],
       "templates_referencing_endpoint": [
         "templates/admin.html",
@@ -16994,10 +17034,12 @@
         "__future__",
         "a",
         "agent_task_attempts",
-        "agent_tasks"
+        "agent_tasks",
+        "dataclasses"
       ],
       "test_files_referencing_module": [
         "tests/test_milestone8.py",
+        "tests/test_shared_execution_journal_v1.py",
         "tests/test_specialist_execution_v2.py"
       ]
     },
@@ -17771,7 +17813,9 @@
         "corporate_tasks",
         "datetime"
       ],
-      "test_files_referencing_module": []
+      "test_files_referencing_module": [
+        "tests/test_shared_execution_journal_v1.py"
+      ]
     },
     {
       "file": "zendoc/corporate/gateway.py",
@@ -17978,6 +18022,7 @@
         "pg_roles"
       ],
       "test_files_referencing_module": [
+        "tests/test_postgres_foundation_v1.py",
         "tests/test_supabase_postgres_integration_v1.py"
       ]
     },
@@ -17986,6 +18031,7 @@
       "route_count": 0,
       "database_tables_referenced": [
         "__future__",
+        "a",
         "flask",
         "for",
         "in",
@@ -17997,6 +18043,7 @@
         "pg_extension",
         "pg_namespace",
         "pg_policies",
+        "pg_proc",
         "pg_roles",
         "schema_migrations",
         "spatial",
@@ -18218,10 +18265,12 @@
         "tests/test_release_gate_v1.py",
         "tests/test_render_environment_v1.py",
         "tests/test_security_hardening_v3.py",
+        "tests/test_shared_execution_journal_v1.py",
         "tests/test_shared_rate_limit_v1.py",
         "tests/test_specialist_adversarial_v1.py",
         "tests/test_specialist_agent_os_browser_persistence_v1.py",
         "tests/test_specialist_agent_os_v1.py",
+        "tests/test_specialist_durable_dispatch_v1.py",
         "tests/test_specialist_execution_v2.py",
         "tests/test_specialist_workflow_persistence_v1.py",
         "tests/test_startup_analytics_v1.py",
@@ -18233,6 +18282,7 @@
         "tests/test_telehealth_truth_v1.py",
         "tests/test_transport_partner_fulfilment_v1.py",
         "tests/test_trusted_contact_import_v1.py",
+        "tests/test_unified_execution_service_v1.py",
         "tests/test_universal_health_search_v1.py",
         "tests/test_user_activation_funnel_v1.py",
         "tests/test_vercel_runtime_paths.py",
@@ -18502,6 +18552,40 @@
         "ai_interactions"
       ],
       "test_files_referencing_module": []
+    },
+    {
+      "file": "zendoc/execution_journal.py",
+      "route_count": 0,
+      "database_tables_referenced": [
+        "__future__",
+        "a",
+        "agent_task_dependencies",
+        "agent_task_events",
+        "agent_task_evidence",
+        "agent_tasks",
+        "different"
+      ],
+      "test_files_referencing_module": [
+        "tests/test_shared_execution_journal_v1.py"
+      ]
+    },
+    {
+      "file": "zendoc/execution_service.py",
+      "route_count": 0,
+      "database_tables_referenced": [
+        "__future__",
+        "agent_approvals",
+        "agent_tasks",
+        "another",
+        "corporate_tasks",
+        "datetime",
+        "human",
+        "typing"
+      ],
+      "test_files_referencing_module": [
+        "tests/test_shared_execution_journal_v1.py",
+        "tests/test_unified_execution_service_v1.py"
+      ]
     },
     {
       "file": "zendoc/exercise_library.py",
@@ -19646,7 +19730,7 @@
     },
     {
       "file": "zendoc/milestone8_routes.py",
-      "route_count": 25,
+      "route_count": 26,
       "database_tables_referenced": [
         "__future__",
         "agent_task_attempts",
@@ -20383,9 +20467,9 @@
       "database_tables_referenced": [
         "__future__",
         "error",
+        "mutable",
         "psycopg",
         "psycopg_pool",
-        "the",
         "urllib",
         "zendoc_private"
       ],
@@ -20395,6 +20479,17 @@
         "tests/test_ingestion_postgres_ids_v1.py",
         "tests/test_milestone8_3.py",
         "tests/test_supabase_postgres_integration_v1.py"
+      ]
+    },
+    {
+      "file": "zendoc/postgres_identity.py",
+      "route_count": 0,
+      "database_tables_referenced": [
+        "__future__",
+        "error"
+      ],
+      "test_files_referencing_module": [
+        "tests/test_postgres_foundation_v1.py"
       ]
     },
     {
@@ -20859,7 +20954,6 @@
         "datetime",
         "flask",
         "functools",
-        "the",
         "users"
       ],
       "test_files_referencing_module": [
@@ -20953,6 +21047,7 @@
         "tests/test_care_chain_runtime_v1.py",
         "tests/test_care_chain_v1.py",
         "tests/test_care_continuity_snapshot_v1.py",
+        "tests/test_specialist_durable_dispatch_v1.py",
         "tests/test_specialist_workflow_persistence_v1.py"
       ]
     },
@@ -23287,9 +23382,11 @@
     {
       "table": "IF",
       "definition_files": [
+        "tests/test_postgres_foundation_v1.py",
         "zendoc/database_migrations.py"
       ],
       "referenced_by": [
+        "tests/test_postgres_foundation_v1.py",
         "tests/test_supabase_postgres_integration_v1.py",
         "zendoc/beta_invitation.py",
         "zendoc/call_signaling.py",
@@ -23357,7 +23454,8 @@
         "zendoc/account_lifecycle.py",
         "zendoc/agent_alerts.py",
         "zendoc/agent_approvals.py",
-        "zendoc/db.py"
+        "zendoc/db.py",
+        "zendoc/execution_service.py"
       ]
     },
     {
@@ -23379,8 +23477,41 @@
         "zendoc/db.py"
       ],
       "referenced_by": [
+        "tests/test_shared_execution_journal_v1.py",
+        "tests/test_unified_execution_service_v1.py",
         "zendoc/agent_task_engine.py",
         "zendoc/milestone8_routes.py"
+      ]
+    },
+    {
+      "table": "agent_task_dependencies",
+      "definition_files": [
+        "zendoc/db.py"
+      ],
+      "referenced_by": [
+        "zendoc/execution_journal.py"
+      ]
+    },
+    {
+      "table": "agent_task_events",
+      "definition_files": [
+        "zendoc/db.py"
+      ],
+      "referenced_by": [
+        "tests/test_shared_execution_journal_v1.py",
+        "tests/test_unified_execution_service_v1.py",
+        "zendoc/execution_journal.py"
+      ]
+    },
+    {
+      "table": "agent_task_evidence",
+      "definition_files": [
+        "zendoc/db.py"
+      ],
+      "referenced_by": [
+        "tests/test_shared_execution_journal_v1.py",
+        "tests/test_specialist_durable_dispatch_v1.py",
+        "zendoc/execution_journal.py"
       ]
     },
     {
@@ -23397,15 +23528,20 @@
         "tests/test_incident_runtime_v1.py",
         "tests/test_local_controller_v1.py",
         "tests/test_milestone8.py",
+        "tests/test_shared_execution_journal_v1.py",
         "tests/test_specialist_agent_os_browser_persistence_v1.py",
+        "tests/test_specialist_durable_dispatch_v1.py",
         "tests/test_specialist_execution_v2.py",
         "tests/test_specialist_workflow_persistence_v1.py",
+        "tests/test_unified_execution_service_v1.py",
         "zendoc/account_lifecycle.py",
         "zendoc/agent_alerts.py",
         "zendoc/agent_approvals.py",
         "zendoc/agent_task_engine.py",
         "zendoc/ai_workforce.py",
         "zendoc/appointment_continuity.py",
+        "zendoc/execution_journal.py",
+        "zendoc/execution_service.py",
         "zendoc/global_source_research.py",
         "zendoc/incident_runtime.py",
         "zendoc/operations_automation.py",
@@ -23554,6 +23690,7 @@
         "tests/test_public_provider_verification_gate_v1.py",
         "tests/test_specialist_agent_os_browser_persistence_v1.py",
         "tests/test_specialist_agent_os_v1.py",
+        "tests/test_specialist_durable_dispatch_v1.py",
         "tests/test_specialist_workflow_persistence_v1.py",
         "tests/test_submission_care_flow_v1.py",
         "tests/test_workflow_state_integrity_v1.py",
@@ -24071,8 +24208,11 @@
       ],
       "referenced_by": [
         "tests/test_corporate_os_v1.py",
+        "tests/test_shared_execution_journal_v1.py",
+        "tests/test_unified_execution_service_v1.py",
         "zendoc/corporate/engine.py",
-        "zendoc/corporate/tools.py"
+        "zendoc/corporate/tools.py",
+        "zendoc/execution_service.py"
       ]
     },
     {
@@ -25521,12 +25661,16 @@
     {
       "table": "public",
       "definition_files": [
+        "scripts/build_postgres_schema_migration.py",
+        "tests/test_postgres_foundation_v1.py",
         "tests/test_supabase_postgres_integration_v1.py"
       ],
       "referenced_by": [
+        "scripts/build_postgres_schema_migration.py",
         "scripts/database_schema_inventory.py",
         "scripts/verify_supabase_nonproduction.py",
         "tests/test_postgres_backup_tools_v1.py",
+        "tests/test_postgres_foundation_v1.py",
         "tests/test_supabase_postgres_integration_v1.py"
       ]
     },
@@ -25925,9 +26069,11 @@
         "tests/test_public_provider_verification_gate_v1.py",
         "tests/test_referral_os_v1.py",
         "tests/test_security_hardening_v3.py",
+        "tests/test_shared_execution_journal_v1.py",
         "tests/test_specialist_adversarial_v1.py",
         "tests/test_specialist_agent_os_browser_persistence_v1.py",
         "tests/test_specialist_agent_os_v1.py",
+        "tests/test_specialist_durable_dispatch_v1.py",
         "tests/test_specialist_execution_v2.py",
         "tests/test_specialist_workflow_persistence_v1.py",
         "tests/test_startup_analytics_v1.py",
@@ -25937,6 +26083,7 @@
         "tests/test_submitter_decision_integrity_v1.py",
         "tests/test_telehealth_truth_v1.py",
         "tests/test_transport_partner_fulfilment_v1.py",
+        "tests/test_unified_execution_service_v1.py",
         "tests/test_universal_health_search_v1.py",
         "tests/test_user_activation_funnel_v1.py",
         "tests/test_workflow_state_integrity_v1.py",
@@ -26208,6 +26355,7 @@
     "tests/test_launch_copilot_refresh_v2.py",
     "tests/test_launch_copilot_v1.py",
     "tests/test_legacy_ai_truth_v1.py",
+    "tests/test_legacy_schema_inventory_v1.py",
     "tests/test_lgd_files_v1.py",
     "tests/test_lgd_state_extract_v1.py",
     "tests/test_local_controller_v1.py",
@@ -26268,6 +26416,7 @@
     "tests/test_policy_acceptance_v1.py",
     "tests/test_postgis_capability_v1.py",
     "tests/test_postgres_backup_tools_v1.py",
+    "tests/test_postgres_foundation_v1.py",
     "tests/test_postgres_libpq_env_v1.py",
     "tests/test_postgres_restore_env_v1.py",
     "tests/test_postgres_restore_tools_v1.py",
@@ -26309,6 +26458,7 @@
     "tests/test_scale_readiness_v1.py",
     "tests/test_security_hardening_v3.py",
     "tests/test_selection_demo_truth_v1.py",
+    "tests/test_shared_execution_journal_v1.py",
     "tests/test_shared_rate_limit_v1.py",
     "tests/test_showcase_v1.py",
     "tests/test_smoke.py",
@@ -26316,6 +26466,7 @@
     "tests/test_specialist_adversarial_v1.py",
     "tests/test_specialist_agent_os_browser_persistence_v1.py",
     "tests/test_specialist_agent_os_v1.py",
+    "tests/test_specialist_durable_dispatch_v1.py",
     "tests/test_specialist_execution_v2.py",
     "tests/test_specialist_workflow_persistence_v1.py",
     "tests/test_startup_analytics_v1.py",
@@ -26339,6 +26490,7 @@
     "tests/test_transport_partner_fulfilment_v1.py",
     "tests/test_trusted_contact_import_v1.py",
     "tests/test_turn_runtime_credentials_v1.py",
+    "tests/test_unified_execution_service_v1.py",
     "tests/test_universal_health_search_v1.py",
     "tests/test_user_activation_funnel_v1.py",
     "tests/test_vercel_native_flask_v1.py",
@@ -26495,6 +26647,7 @@
     "static/camera.js",
     "static/community_post.js",
     "static/copilot.js",
+    "static/design-system.css",
     "static/direct_uploads.js",
     "static/edgecare_voice.js",
     "static/favicon.svg",

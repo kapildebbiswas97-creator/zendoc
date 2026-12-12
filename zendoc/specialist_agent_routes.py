@@ -6,13 +6,13 @@ from flask import Blueprint, current_app, flash, g, jsonify, redirect, render_te
 from .agent_autonomy import bounded_autonomy_manifest
 from .agentic_decision_layer import decision_layer_manifest
 from .agent_fleet import list_fleet_agents
-from .agent_handoffs import handoff_for_intent, handoff_manifest
+from .agent_handoffs import handoff_manifest
 from .agent_feature_coverage import feature_agent_coverage_snapshot
 from .ai_workforce import workforce_manifest
 from .incident_runtime import list_incident_runtimes
 from .personal_agents import personal_agent_snapshot
 from .appointment_continuity import complete_follow_up, sync_provider_appointment_status
-from .care_chain import build_persisted_care_chain, finalize_care_chain, prepare_care_chain
+from .care_chain import build_persisted_care_chain, finalize_care_chain
 from .care_continuity import get_care_continuity_snapshot
 from .care_journey_store import get_persisted_journey
 from .careloop_integration import link_registered_appointment
@@ -22,10 +22,9 @@ from .agent_planner import build_plan
 from .agent_executor import TOOL_HANDLERS
 from .tool_registry import check_tool_access
 from .routes import audit, create_notification, login_required, require_api_user
-from .specialist_orchestrator import orchestrate_specialist
 from .specialist_workflow_store import (
     mark_booking_requested,
-    persist_specialist_result,
+    run_persisted_specialist_workflow,
     validate_booking_confirmation,
 )
 from .startup_analytics import record_product_activity
@@ -81,11 +80,6 @@ def _browser_context():
         "journey_id": request.form.get("journey_id"),
         "workflow_task_id": request.form.get("workflow_task_id"),
     }
-
-
-def _attach_handoff(result):
-    result["handoff_chain"] = handoff_for_intent(result.get("intent"))
-    return result
 
 
 def _confirm_connected_booking(user, data: dict, *, require_persisted_refs: bool = False) -> dict:
@@ -197,18 +191,13 @@ def agent_os_page():
             preview_plan = build_plan(g.user, command)
             if preview_plan.authorization_error:
                 raise PermissionError(preview_plan.authorization_error)
-            prepared_chain = prepare_care_chain(
-                g.user,
-                command,
-                intent=preview_plan.intent,
-                privacy_class=preview_plan.privacy_class,
+            result = run_persisted_specialist_workflow(
+                g.user, command, context,
+                prepared_plan=preview_plan,
                 input_channel=request.form.get("input_channel", "typed"),
                 asr_audit_log_id=request.form.get("asr_audit_log_id"),
             )
-            result = _attach_handoff(orchestrate_specialist(g.user, command, context))
-            result["care_chain"] = prepared_chain
-            result = persist_specialist_result(g.user, result, context)
-            result = finalize_care_chain(g.user, result, prepared_chain)
+            result = finalize_care_chain(g.user, result, result.get("care_chain"))
             audit(
                 "specialist_agent_orchestrate",
                 "agent_os",
@@ -304,22 +293,15 @@ def api_orchestrate_specialist():
         preview_plan = build_plan(user, message)
         if preview_plan.authorization_error:
             raise PermissionError(preview_plan.authorization_error)
-        prepared_chain = prepare_care_chain(
-            user,
-            message,
-            intent=preview_plan.intent,
-            privacy_class=preview_plan.privacy_class,
-            input_channel=data.get("input_channel", "typed"),
-            asr_audit_log_id=data.get("asr_audit_log_id"),
-        )
-        result = _attach_handoff(orchestrate_specialist(
+        result = run_persisted_specialist_workflow(
             user,
             message,
             context,
-        ))
-        result["care_chain"] = prepared_chain
-        result = persist_specialist_result(user, result, context)
-        result = finalize_care_chain(user, result, prepared_chain)
+            prepared_plan=preview_plan,
+            input_channel=data.get("input_channel", "typed"),
+            asr_audit_log_id=data.get("asr_audit_log_id"),
+        )
+        result = finalize_care_chain(user, result, result.get("care_chain"))
         audit(
             "specialist_agent_orchestrate",
             "agent_os",

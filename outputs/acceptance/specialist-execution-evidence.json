@@ -1,0 +1,48 @@
+{
+  "assertions": {
+    "event_correlation_read_back": true,
+    "evidence_is_not_claimed_source_verified": true,
+    "no_tool_payload_persisted_in_trace": true,
+    "task_persisted_after_execution": true,
+    "tool_calls_independently_read_back": true
+  },
+  "assigned_agent": "HealthMemoryAgent",
+  "branch": "codex/zendoc-unified-platform-20261212",
+  "correlated_event_types": [
+    "agent.plan.completed",
+    "agent.plan.started",
+    "agent.tool.completed"
+  ],
+  "environment": "temporary isolated SQLite database; synthetic user; deleted after capture",
+  "evidence_id": 1,
+  "evidence_sha256": "834d5fcc696de179eade02b31e4471d4193c8d8fc69734edbaf3968a0ebe51ed",
+  "evidence_source_reference": "correlation_id:8be0e013e6854902b31aab855e740fda",
+  "evidence_type": "tool_execution_trace",
+  "execution_correlation_id": "8be0e013e6854902b31aab855e740fda",
+  "external_service_or_model_calls": false,
+  "format": "zendoc-local-specialist-evidence-v1",
+  "head_at_capture": "8c317d5648e78f8f803e23a69eb849694485c3a1",
+  "intent": "health_records",
+  "source_verified": false,
+  "task_id": 1,
+  "task_status": "completed",
+  "tool_calls": [
+    {
+      "attempts": 1,
+      "duration_ms": 0,
+      "error_category": null,
+      "sequence": 1,
+      "status": "completed",
+      "tool_name": "get_health_memory_context"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 1,
+      "error_category": null,
+      "sequence": 2,
+      "status": "completed",
+      "tool_name": "search_health_memory_evidence"
+    }
+  ],
+  "worktree": "C:\\Users\\SAMSUNG USER\\.codex\\worktrees\\zendoc-unified-platform-20261212\\zendoc"
+}

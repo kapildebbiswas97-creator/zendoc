@@ -384,11 +384,33 @@ def _compose(plan, execution, payload):
     }
 
 
-def orchestrate_specialist(actor, command_text: str, context=None) -> dict:
+def _safe_execution_trace(execution: dict) -> list[dict]:
+    """Keep operational tool metadata while excluding payloads and user content."""
+    results = execution.get("tool_results") if isinstance(execution, dict) else None
+    trace = []
+    for item in results or []:
+        if not isinstance(item, dict):
+            continue
+        trace.append({
+            "sequence": int(item.get("sequence") or len(trace) + 1),
+            "tool_name": str(item.get("tool_name") or "")[:100],
+            "status": str(item.get("status") or "unknown")[:40],
+            "attempts": max(0, min(int(item.get("attempts") or 0), 10)),
+            "duration_ms": max(0, min(int(item.get("duration_ms") or 0), 300000)),
+            "error_category": str(item.get("error_category") or "")[:60] or None,
+        })
+        if len(trace) >= 20:
+            break
+    return trace
+
+
+def orchestrate_specialist(actor, command_text: str, context=None, *, prepared_plan=None) -> dict:
     """Plan and run only bounded specialist work for one authenticated actor."""
     if not actor:
         raise PermissionError("Authentication required.")
-    plan = build_plan(actor, command_text)
+    plan = prepared_plan if prepared_plan is not None else build_plan(actor, command_text)
+    if plan.command != str(command_text or "").strip():
+        raise ValueError("Prepared specialist plan does not match the requested command.")
     if plan.authorization_error:
         raise PermissionError(plan.authorization_error)
     context = _clean_context(context)
@@ -423,6 +445,7 @@ def orchestrate_specialist(actor, command_text: str, context=None) -> dict:
         "failure_category": execution.get("failure_category"),
         "fallback_strategy": execution.get("fallback_strategy") or plan.fallback_strategy,
         "human_gate": plan.human_gate,
+        "tool_calls": _safe_execution_trace(execution),
     }
     if execution.get("status") == "degraded":
         result["message"] = (
@@ -448,25 +471,20 @@ def run_specialist_workflow(
     -> deterministic plan/tool policy -> persistent task/journey -> audit chain.
     It does not execute confirmation-gated consequential actions.
     """
-    from .agent_handoffs import handoff_for_intent
-    from .care_chain import finalize_care_chain, prepare_care_chain
-    from .specialist_workflow_store import persist_specialist_result
+    from .care_chain import finalize_care_chain
+    from .specialist_workflow_store import run_persisted_specialist_workflow
 
     preview_plan = build_plan(actor, command_text)
     if preview_plan.authorization_error:
         raise PermissionError(preview_plan.authorization_error)
 
     clean_context = context if isinstance(context, dict) else {}
-    prepared_chain = prepare_care_chain(
+    result = run_persisted_specialist_workflow(
         actor,
         command_text,
-        intent=preview_plan.intent,
-        privacy_class=preview_plan.privacy_class,
+        clean_context,
+        prepared_plan=preview_plan,
         input_channel=input_channel,
         asr_audit_log_id=asr_audit_log_id,
     )
-    result = orchestrate_specialist(actor, command_text, clean_context)
-    result["handoff_chain"] = handoff_for_intent(result.get("intent"))
-    result["care_chain"] = prepared_chain
-    result = persist_specialist_result(actor, result, clean_context)
-    return finalize_care_chain(actor, result, prepared_chain)
+    return finalize_care_chain(actor, result, result.get("care_chain"))

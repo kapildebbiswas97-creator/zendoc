@@ -9,6 +9,7 @@ Never runs uncontrolled loops in Flask requests.
 from __future__ import annotations
 
 import time
+from dataclasses import dataclass
 
 from .db import get_db, now_iso
 from .audit_privacy import redact_operational_text
@@ -54,6 +55,14 @@ TASK_TRANSITIONS = {
     "cancelled": set(),
 }
 TASK_PRIORITIES = {"low", "normal", "high", "critical"}
+
+
+@dataclass(frozen=True)
+class TaskExecutionOutcome:
+    """Bounded handler result with an optional truthful nonterminal state."""
+
+    summary: str
+    waiting_status: str | None = None
 
 
 def _value(actor, key, default=None):
@@ -254,7 +263,15 @@ def execute_safe_task(task_id: int, actor: dict, handler_fn=None) -> dict:
     _update_task(task_id, "running", attempt_delta=1)
     started = time.perf_counter()
     try:
-        result_summary = str(handler_fn(task) or "Task completed.")
+        handler_result = handler_fn(task)
+        waiting_status = None
+        if isinstance(handler_result, TaskExecutionOutcome):
+            result_summary = str(handler_result.summary or "Task execution recorded.")
+            waiting_status = handler_result.waiting_status
+            if waiting_status not in {None, "waiting_approval", "waiting_human", "waiting_provider"}:
+                raise ValueError("Task handler returned an unsupported waiting state.")
+        else:
+            result_summary = str(handler_result or "Task completed.")
         duration = int((time.perf_counter() - started) * 1000)
         safe_summary = redact_operational_text(result_summary, 300)
         current = get_agent_task(task_id)
@@ -279,6 +296,14 @@ def execute_safe_task(task_id: int, actor: dict, handler_fn=None) -> dict:
                 "the result below records its outcome and does not claim that cancellation stopped it. "
                 + safe_summary
             )[:500]
+        if waiting_status:
+            safe_summary = redact_operational_text(safe_summary, 300)
+            _update_task(
+                task_id, waiting_status, result_summary=safe_summary, duration_ms=duration,
+                event_type="execution.waiting_for_authorized_continuation",
+            )
+            _record_attempt(task_id, waiting_status, safe_summary, duration_ms=duration)
+            return get_agent_task(task_id)
         _update_task(
             task_id, "completed", result_summary=safe_summary, duration_ms=duration,
             event_type="execution.completed_after_cancellation_request" if cancellation_pending else None,

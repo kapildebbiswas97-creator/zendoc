@@ -7,12 +7,15 @@ persist raw prompts, health payloads, payment secrets, or third-party credential
 """
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any
 
 from .agent_handoffs import handoff_for_intent
-from .agent_task_engine import get_agent_task, set_task_waiting
+from .agent_task_engine import TaskExecutionOutcome, get_agent_task, set_task_waiting
 from .execution_service import create_execution_task, execute_execution_task
 from .audit_privacy import redact_operational_text
+from .execution_journal import add_task_evidence
 from .care_journey_store import (
     advance_persisted_journey,
     create_persisted_journey,
@@ -83,11 +86,33 @@ def _task_metadata(result: dict, context: dict) -> dict:
     chain = result.get("handoff_chain")
     if not isinstance(chain, list):
         chain = handoff_for_intent(result.get("intent"))
+    orchestration = result.get("orchestration") if isinstance(result.get("orchestration"), dict) else {}
+    safe_calls = []
+    for call in orchestration.get("tool_calls") or []:
+        if not isinstance(call, dict):
+            continue
+        safe_calls.append({
+            "sequence": max(0, min(int(call.get("sequence") or 0), 1000)),
+            "tool_name": str(call.get("tool_name") or "")[:100],
+            "status": str(call.get("status") or "unknown")[:40],
+            "attempts": max(0, min(int(call.get("attempts") or 0), 10)),
+            "duration_ms": max(0, min(int(call.get("duration_ms") or 0), 300000)),
+            "error_category": str(call.get("error_category") or "")[:60] or None,
+        })
+        if len(safe_calls) >= 20:
+            break
     return {
         "plan_id": str(plan.get("plan_id") or "")[:80],
         "intent": str(result.get("intent") or "")[:80],
         "privacy_class": str(result.get("privacy_class") or "INTERNAL")[:40],
         "execution_status": str(result.get("execution_status") or "")[:40],
+        "execution_trace": {
+            "run_id": str(orchestration.get("run_id") or "")[:80] or None,
+            "status": str(orchestration.get("status") or "")[:40] or None,
+            "retry_count": max(0, min(int(orchestration.get("retry_count") or 0), 20)),
+            "failure_category": str(orchestration.get("failure_category") or "")[:60] or None,
+            "tool_calls": safe_calls,
+        },
         "requires_confirmation": bool(result.get("requires_confirmation")),
         "human_gate": str(result.get("human_gate") or "")[:120] or None,
         "context_keys": sorted(str(key)[:80] for key in context.keys()),
@@ -123,6 +148,162 @@ def _task_metadata(result: dict, context: dict) -> dict:
         "raw_prompt_stored": False,
         "tool_payload_stored": False,
     }
+
+
+def _persist_specialist_trace(task_id: int, result: dict, context: dict) -> None:
+    """Persist bounded trace metadata and a non-verified correlation pointer."""
+    task = get_agent_task(int(task_id))
+    metadata = _task_metadata(result, context)
+    try:
+        prior_metadata = json.loads(task.get("metadata_json") or "{}")
+    except (TypeError, ValueError):
+        prior_metadata = {}
+    if isinstance(prior_metadata, dict) and isinstance(prior_metadata.get("_zendoc_execution"), dict):
+        metadata["_zendoc_execution"] = prior_metadata["_zendoc_execution"]
+    db = get_db()
+    db.execute(
+        "UPDATE agent_tasks SET metadata_json=?,updated_at=? WHERE id=? AND status='running'",
+        (json.dumps(metadata, sort_keys=True, separators=(",", ":")), now_iso(), int(task_id)),
+    )
+    orchestration = result.get("orchestration") if isinstance(result.get("orchestration"), dict) else {}
+    run_id = str(orchestration.get("run_id") or "").strip()[:80]
+    if not run_id:
+        return
+    trace = metadata["execution_trace"]["tool_calls"]
+    canonical = json.dumps(trace, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    labels = [f"{item['tool_name']}={item['status']}" for item in trace if item.get("tool_name")]
+    summary = "Tool execution trace: " + (", ".join(labels) if labels else "no tool calls")
+    add_task_evidence(
+        int(task_id),
+        evidence_type="tool_execution_trace",
+        source="platform_events",
+        source_reference=f"correlation_id:{run_id}",
+        content_sha256=hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
+        summary=summary,
+        idempotency_key=f"specialist-trace:{task['id']}:{run_id}"[:200],
+        source_verified=False,
+        _defer_commit=True,
+    )
+
+
+def run_persisted_specialist_workflow(
+    actor: Any,
+    command_text: str,
+    context: dict | None = None,
+    *,
+    prepared_plan=None,
+    care_chain: dict | None = None,
+    input_channel: str = "typed",
+    asr_audit_log_id=None,
+) -> dict:
+    """Create the durable task before running any specialist tools."""
+    actor_id = _actor_id(actor)
+    if not actor_id:
+        raise PermissionError("Authentication required.")
+    context = context if isinstance(context, dict) else {}
+
+    from .agent_planner import build_plan
+    from .specialist_orchestrator import orchestrate_specialist
+
+    plan = prepared_plan if prepared_plan is not None else build_plan(actor, command_text)
+    if plan.authorization_error:
+        raise PermissionError(plan.authorization_error)
+    if plan.command != str(command_text or "").strip():
+        raise ValueError("Prepared specialist plan does not match the requested command.")
+
+    previous_task_id = _positive_int(context.get("workflow_task_id"))
+    if previous_task_id:
+        complete_waiting_specialist_task(
+            actor,
+            previous_task_id,
+            expected_intent=plan.intent,
+            summary="Authenticated user supplied continuation context and advanced the specialist workflow.",
+        )
+
+    initial_metadata = {
+        "plan_id": str(plan.plan_id)[:80],
+        "intent": str(plan.intent)[:80],
+        "privacy_class": str(plan.privacy_class or "INTERNAL")[:40],
+        "execution_status": "queued",
+        "context_keys": sorted(str(key)[:80] for key in context.keys()),
+        "raw_prompt_stored": False,
+        "tool_payload_stored": False,
+    }
+    task = create_execution_task(
+        task_type=f"specialist_workflow:{plan.intent}",
+        requested_by=actor_id,
+        assigned_agent=plan.assigned_agent,
+        priority="normal",
+        risk_level=str(plan.risk_level or "read_only"),
+        max_attempts=1,
+        idempotency_key=f"specialist:{actor_id}:{plan.plan_id}"[:160],
+        metadata=initial_metadata,
+        actor=actor,
+    )
+
+    result = None
+    if task["status"] == "queued":
+        def _run(_task):
+            nonlocal result
+            execution_care_chain = care_chain
+            if execution_care_chain is None:
+                from .care_chain import prepare_care_chain
+
+                execution_care_chain = prepare_care_chain(
+                    actor,
+                    command_text,
+                    intent=plan.intent,
+                    privacy_class=plan.privacy_class,
+                    input_channel=input_channel,
+                    asr_audit_log_id=asr_audit_log_id,
+                )
+            result = orchestrate_specialist(
+                actor, command_text, context, prepared_plan=plan,
+            )
+            result["handoff_chain"] = handoff_for_intent(result.get("intent"))
+            if isinstance(execution_care_chain, dict):
+                result["care_chain"] = execution_care_chain
+            _persist_specialist_trace(int(_task["id"]), result, context)
+            status = str(result.get("execution_status") or "completed")
+            waiting = (
+                "waiting_human"
+                if status in {"waiting_human", "degraded", "blocked"} or result.get("requires_confirmation")
+                else None
+            )
+            return TaskExecutionOutcome(
+                summary=f"{plan.assigned_agent} completed bounded specialist orchestration with status {status}.",
+                waiting_status=waiting,
+            )
+
+        task = execute_execution_task(int(task["id"]), actor, healthcare_handler=_run)
+    else:
+        # Idempotent replay returns the stored task and deliberately does not
+        # repeat tools. A caller can inspect the durable task via its ID.
+        task = get_agent_task(int(task["id"]), actor=actor)
+
+    if result is None:
+        metadata = json.loads(task.get("metadata_json") or "{}")
+        result = {
+            "intent": plan.intent,
+            "assigned_agent": plan.assigned_agent,
+            "risk_level": plan.risk_level,
+            "privacy_class": plan.privacy_class,
+            "execution_status": task.get("status") or metadata.get("execution_status"),
+            "message": "This idempotent specialist request was already recorded; its tools were not run again.",
+            "actions": [],
+            "payload": None,
+            "requires_confirmation": bool(plan.requires_confirmation),
+            "human_gate": plan.human_gate,
+            "plan": plan.to_dict(),
+            "truth": {"arbitrary_tool_access": False, "payment_executed": False},
+            "orchestration": metadata.get("execution_trace") or {},
+        }
+
+    result["workflow_task"] = _task_view(task)
+    if plan.intent == "appointment_booking":
+        journey = _sync_appointment_journey(actor, result, context)
+        result["care_journey"] = _journey_view(journey)
+    return result
 
 
 def complete_waiting_specialist_task(

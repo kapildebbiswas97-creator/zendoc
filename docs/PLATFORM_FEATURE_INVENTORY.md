@@ -8,19 +8,21 @@ The generator is source-only: it parses Python AST and SQL text and does not imp
 
 | Surface | Count |
 | --- | ---: |
-| Flask routes / API handlers | 609 |
-| Python backend modules | 287 |
+| Flask routes / API handlers | 610 |
+| Python backend modules | 290 |
 | Registered healthcare agents | 27 |
 | Corporate Office agents | 33 |
 | Healthcare tools | 57 |
 | Corporate tools | 39 |
-| Declared database tables | 190 |
-| Test files | 262 |
+| SQL table identifiers detected by source scan (heuristic; not an authoritative table count) | 193 |
+| Test files | 267 |
 | Templates | 113 |
-| Static assets | 53 |
+| Static assets | 54 |
 | Runtime integration probes | 8 |
 
-The JSON maps each route to its handler and backend file, referenced templates, SQL table references in that module, and tests that mention its handler/module. Agent records list their declared tools; tool registries list risk, roles, consent/approval flags, and Corporate permissions. Test links are navigational references, not proof of behavioral coverage. SQL and dynamic route extraction can miss dynamically assembled declarations; review the generator and source when adding code patterns it does not parse.
+The JSON maps each route to its handler and backend file, referenced templates, SQL identifiers in that module, and tests that mention its handler/module. The SQL source scanner is heuristic and can count SQL keywords as table-like identifiers; it must not be used as a true table total. The independently captured [legacy schema inventory](LEGACY_SQLITE_SCHEMA_INVENTORY.json) records 186 SQLite table schemas (183 created at startup and 3 via lazy initializers) and one additional PostgreSQL/pgvector-only schema, with 187 source-declared names. Agent records list declared tools; tool registries list risk, roles, consent/approval flags, and Corporate permissions. Test links are navigational references, not proof of behavioral coverage. SQL and dynamic route extraction can miss dynamically assembled declarations; review generator/source when adding patterns it does not parse.
+
+The individual assessment ledger is [FEATURE_BY_FEATURE_ACCEPTANCE.md](FEATURE_BY_FEATURE_ACCEPTANCE.md). It includes each route declaration, source-declared table, registered tool and integration probe. Unexecuted surfaces stay NOT TESTED or BLOCKED.
 
 ## User mission crosswalk
 
@@ -43,7 +45,7 @@ The repository’s [Feature Truth Matrix](FEATURE_TRUTH_MATRIX.md) and [data col
 
 ## Progress scorecard
 
-These percentages describe this inventory’s explicitly defined scope checks. They are not a product completion claim.
+The following historic percentages describe whether a broad mission area has any mapped code boundary; they are not implementation, acceptance, or product-completion percentages. See [PRODUCTION_READINESS_REPORT.md](PRODUCTION_READINESS_REPORT.md) for current delivery blockers and individual acceptance totals.
 
 | Measure | Progress | Denominator and interpretation |
 | --- | ---: | --- |
