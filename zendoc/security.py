@@ -23,7 +23,18 @@ def current_user():
     user_id = session.get("user_id")
     if not user_id:
         return None
-    return get_db().execute("SELECT * FROM users WHERE id = ? AND active = 1", (user_id,)).fetchone()
+    db = get_db()
+    if getattr(db, "dialect", "sqlite") == "postgresql":
+        # The id originates in Flask's signed session cookie. PostgreSQL stores
+        # it transaction-locally; the role is refreshed from the database row.
+        db.set_request_identity(user_id)
+    user = db.execute("SELECT * FROM users WHERE id = ? AND active = 1", (user_id,)).fetchone()
+    if getattr(db, "dialect", "sqlite") == "postgresql":
+        if user:
+            db.set_request_identity(user["id"], user["role"])
+        else:
+            db.set_request_identity(None)
+    return user
 
 
 def start_user_session(user, remember=False):

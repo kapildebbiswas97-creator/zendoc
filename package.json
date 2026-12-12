@@ -1,21 +1,20 @@
 {
-  "name": "zendoc-online-ai",
+  "name": "zendoc-unified-platform",
   "private": true,
   "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "test:blob-upload": "node --test tests/node/blob-upload.test.cjs"
+  },
   "dependencies": {
     "@ai-sdk/google": "4.0.137",
+    "@vercel/blob": "2.4.0",
     "ai": "7.1.4",
     "zod": "4.6.7"
   },
-  "scripts": {
-    "build": "tsc --noEmit"
-  },
   "devDependencies": {
     "@types/node": "24.10.2",
-    "@vercel/config": "0.7.2",
     "typescript": "5.9.3"
-  },
-  "engines": {
-    "node": "24.x"
   }
 }

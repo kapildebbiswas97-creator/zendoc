@@ -1,7 +1,13 @@
 """Web and mobile API routes for the ZENDOC health-only community."""
-from flask import Blueprint, flash, g, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, g, jsonify, redirect, render_template, request, url_for
 
 from .community_media import get_community_media_storage
+from .db import get_db
+from .direct_uploads import (
+    complete_uploaded_intent,
+    consume_uploaded_intent,
+    fail_uploaded_intent,
+)
 from .health_social import (
     add_comment,
     block_user,
@@ -117,23 +123,48 @@ def _handle_action(user, data):
 def community_page():
     if request.method == "POST":
         stored = None
+        intent_id = str(request.form.get("upload_intent_id") or "").strip()
+        intent_row = None
+        persisted = False
         try:
             action = str(request.form.get("action") or "").strip()
             payload = request.form
             if action in {"post", "story"}:
-                payload, stored = _publish_payload_with_media(
-                    request.form.to_dict(),
-                    request.files.get("media_file"),
-                )
-            flash(_handle_action(g.user, payload), "success")
+                if intent_id and current_app.config.get("DIRECT_UPLOADS_ENABLED"):
+                    intent_row, (_verified_upload, stored) = consume_uploaded_intent(intent_id, g.user["id"], f"community_{action}")
+                    payload = request.form.to_dict()
+                    payload.update({
+                        "media_storage_key": stored.storage_key,
+                        "media_mime_type": stored.mime_type,
+                        "media_original_name": stored.original_filename,
+                        "media_size_bytes": stored.size_bytes,
+                        "media_kind": stored.media_kind,
+                    })
+                else:
+                    payload, stored = _publish_payload_with_media(
+                        request.form.to_dict(),
+                        request.files.get("media_file"),
+                    )
+            message = _handle_action(g.user, payload)
+            persisted = True
+            if intent_row is not None:
+                complete_uploaded_intent(intent_id)
+            flash(message, "success")
             stored = None
-        except (ValueError, LookupError, PermissionError, RuntimeError) as error:
-            if stored is not None:
+        except Exception as error:
+            if intent_row is not None:
+                if persisted:
+                    current_app.logger.warning("community_upload_finalize_status_failed error_type=%s", type(error).__name__)
+                else:
+                    get_db().rollback()
+                    fail_uploaded_intent(intent_id, intent_row)
+            elif stored is not None:
                 try:
                     get_community_media_storage().delete(stored.storage_key)
                 except Exception:
                     pass
-            flash(str(error), "error")
+            current_app.logger.warning("community_upload_failed error_type=%s", type(error).__name__)
+            flash(str(error) if isinstance(error, (ValueError, LookupError, PermissionError, RuntimeError)) else "The community upload could not be published. Please try again.", "error")
         return redirect(url_for("health_social.community_page", mode=request.args.get("mode", "all")))
 
     mode = request.args.get("mode", "all")

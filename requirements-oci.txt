@@ -1,0 +1,3 @@
+# Install alongside requirements.txt for OCI/S3 compatible deployments.
+# The Vercel runtime uses Vercel Blob and does not import boto3.
+boto3>=1.35,<2.0

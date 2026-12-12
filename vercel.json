@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{tests/**,deploy/**,scripts/**,uploads/**,api/**,node_modules/**,package*.json,**/__pycache__/**,**/*.pyc}"
+    },
+    "api/**/*.ts": {
+      "maxDuration": 60
+    },
+    "api/blob-upload.js": {
+      "maxDuration": 30
+    }
+  },
+  "crons": [
+    {
+      "path": "/internal/cron/direct-upload-cleanup",
+      "schedule": "0 * * * *"
+    }
+  ]
+}

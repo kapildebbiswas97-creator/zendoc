@@ -22,6 +22,7 @@ from .connect import (
 )
 from .db import get_db
 from .health_social import block_user, blocked_user_ids, unblock_user
+from .direct_uploads import complete_uploaded_intent, consume_uploaded_intent, fail_uploaded_intent
 from .human_operations import create_staff_task, list_staff_tasks, update_staff_task, upsert_staff_profile
 from .pose_coach import POSE_EXERCISES, list_pose_sessions, save_pose_session
 from .routes import audit, require_api_user
@@ -100,6 +101,9 @@ def doctor_availability_page():
 def messages_page():
     if request.method == "POST":
         action = request.form.get("action")
+        intent_id = str(request.form.get("upload_intent_id") or "").strip()
+        intent_row = None
+        message_persisted = False
         try:
             if action == "start":
                 conversation = start_conversation(g.user, request.form)
@@ -110,7 +114,26 @@ def messages_page():
                 conversation_id = int(request.form.get("conversation_id"))
                 upload = request.files.get("media_file")
                 stored = None
-                if upload and getattr(upload, "filename", ""):
+                if intent_id and current_app.config.get("DIRECT_UPLOADS_ENABLED"):
+                    intent_row, (_verified_upload, stored) = consume_uploaded_intent(
+                        intent_id, g.user["id"], "message_media"
+                    )
+                    if int(intent_row["conversation_id"] or 0) != conversation_id:
+                        raise PermissionError("Upload authorization belongs to another conversation.")
+                    message = share_native_media_message(
+                        g.user,
+                        conversation_id,
+                        {
+                            "body": request.form.get("body"),
+                            "media_kind": stored.media_kind,
+                            "storage_key": stored.storage_key,
+                            "mime_type": stored.mime_type,
+                            "original_name": stored.original_filename,
+                            "size_bytes": stored.size_bytes,
+                        },
+                    )
+                    message_persisted = True
+                elif upload and getattr(upload, "filename", ""):
                     try:
                         stored = get_community_media_storage().save(upload, allowed_media_types=MESSAGE_MEDIA_TYPES)
                         message = share_native_media_message(
@@ -135,6 +158,8 @@ def messages_page():
                 else:
                     message = send_message(g.user, conversation_id, request.form)
                 audit("message", "conversation", str(message["conversation_id"]))
+                if intent_row is not None:
+                    complete_uploaded_intent(intent_id)
                 flash("Message sent.", "success")
                 return redirect(url_for("milestone7.messages_page", conversation_id=message["conversation_id"]))
             if action == "share_video":
@@ -183,8 +208,16 @@ def messages_page():
                     flash("Account unblocked. Normal communication rules apply again.", "success")
                 return redirect(url_for("milestone7.messages_page", conversation_id=conversation_id))
         except (ValueError, LookupError, PermissionError) as error:
+            if intent_row is not None:
+                if not message_persisted:
+                    get_db().rollback()
+                    fail_uploaded_intent(intent_id, intent_row)
             flash(str(error), "error")
         except Exception:
+            if intent_row is not None:
+                if not message_persisted:
+                    get_db().rollback()
+                    fail_uploaded_intent(intent_id, intent_row)
             try:
                 get_db().rollback()
             except Exception:

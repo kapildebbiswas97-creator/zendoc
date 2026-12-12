@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template, request, url_for
 
 from .db import get_db
 from .health_access import CONSENT_PURPOSES, HEALTH_SCOPES, authorize_patient, create_access_grant, list_access_grants, revoke_access_grant
@@ -19,6 +19,12 @@ from .report_intelligence import (
     list_report_results,
     list_reports,
     store_report_upload,
+    store_report_upload_from_blob,
+)
+from .direct_uploads import (
+    complete_uploaded_intent,
+    consume_uploaded_intent,
+    fail_uploaded_intent,
 )
 from .record_storage import get_record_storage
 from .routes import audit, create_notification, require_api_user
@@ -279,6 +285,28 @@ def api_reports():
         patient_id = _optional_patient_id(request.values.get("patient_id"))
         if request.method == "POST":
             target_id = authorize_patient(user, patient_id, "reports")
+            json_data = request.get_json(silent=True) or {}
+            intent_id = str(request.values.get("upload_intent_id") or json_data.get("upload_intent_id") or "").strip()
+            if intent_id and current_app.config.get("DIRECT_UPLOADS_ENABLED"):
+                intent_row = None
+                data = request.form if request.form else json_data
+                try:
+                    intent_row, _verified = consume_uploaded_intent(intent_id, user["id"], "medical_record")
+                    if int(intent_row["target_id"] or 0) != int(target_id):
+                        raise PermissionError("Upload authorization is for a different patient.")
+                    record_id = store_report_upload_from_blob(
+                        intent_row["pathname"], intent_row["original_filename"], intent_row["mime_type"],
+                        intent_row["expected_size_bytes"], target_id, user["id"], data,
+                    )
+                    create_notification(target_id, "Report uploaded", "A medical report was added to your health timeline.")
+                    audit("upload", "medical_report", str(record_id), actor=user)
+                    complete_uploaded_intent(intent_id)
+                    return jsonify({"status": "created", "record_id": record_id, "report": get_report(user, record_id)}), 201
+                except Exception as service_error:
+                    get_db().rollback()
+                    if intent_row is not None:
+                        fail_uploaded_intent(intent_id, intent_row)
+                    return _api_error(service_error)
             upload = request.files.get("file") or request.files.get("record_file")
             record_id = store_report_upload(upload, target_id, user["id"], request.form)
             create_notification(target_id, "Report uploaded", "A medical report was added to your health timeline.")

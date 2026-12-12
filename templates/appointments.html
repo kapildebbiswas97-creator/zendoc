@@ -10,7 +10,14 @@
 <section class="booking-confirmation" role="status" aria-labelledby="confirmation-title">
   <span class="confirmation-mark" aria-hidden="true">✓</span>
   <div><h2 id="confirmation-title">Appointment requested</h2><p>Your request has been saved and is waiting for provider confirmation.</p><div class="confirmation-details"><strong>{{ confirmation.provider_name }}</strong><span>{{ confirmation.scheduled_for.replace('T',' · ') }}</span><span class="status-badge beta">{{ confirmation.status }}</span></div></div>
-  <div class="form-actions"><a href="{{ url_for('milestone7.messages_page') }}" class="secondary-action">Open messages</a></div>
+  <div class="form-actions">
+    <form method="post" action="{{ url_for('connected_care.care_journey_from_appointment') }}" style="display:inline;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="appointment_id" value="{{ confirmation.id }}">
+      <button type="submit" class="primary-action" data-submitting-label="Starting care journey…">Start Care Journey</button>
+    </form>
+    <a href="{{ url_for('milestone7.messages_page') }}" class="secondary-action">Open messages</a>
+  </div>
 </section>
 {% endif %}
 
@@ -29,7 +36,18 @@
                 <select id="appointment-status-{{ item.id }}" name="status">{% for status in ['requested','confirmed','completed','cancelled'] %}<option value="{{ status }}" {% if status == item.status %}selected{% endif %}>{{ status.title() }}</option>{% endfor %}</select>
                 <button type="submit" class="secondary-action" data-submitting-label="Updating…">Update</button>
               </form>
-            {% else %}<span class="status-badge {{ 'active' if item.status in ['confirmed','completed'] else 'inactive' if item.status == 'cancelled' else 'beta' }}">{{ item.status }}</span>{% endif %}
+            {% else %}
+              <div class="form-actions">
+                <span class="status-badge {{ 'active' if item.status in ['confirmed','completed'] else 'inactive' if item.status == 'cancelled' else 'beta' }}">{{ item.status }}</span>
+                {% if item.status != 'cancelled' %}
+                  <form method="post" action="{{ url_for('connected_care.care_journey_from_appointment') }}" style="display:inline;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="appointment_id" value="{{ item.id }}">
+                    <button type="submit" class="secondary-action" data-submitting-label="Starting…">Start Care Journey</button>
+                  </form>
+                {% endif %}
+              </div>
+            {% endif %}
           </article>
         {% endfor %}
       </div>

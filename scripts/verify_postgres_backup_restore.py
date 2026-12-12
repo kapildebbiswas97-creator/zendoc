@@ -16,15 +16,32 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import parse_qs, unquote, urlparse
 
-import psycopg
+def _connect_postgresql(*args, **kwargs):
+    """Load psycopg only when the guarded restore drill reaches DB access."""
+    try:
+        import psycopg
+    except ImportError as error:
+        raise RuntimeError(
+            "PostgreSQL restore verification requires an available psycopg/libpq installation."
+        ) from error
+    return psycopg.connect(*args, **kwargs)
 
+
+# Keep validation helpers importable on machines without libpq. Tests/operators
+# may inject a connection implementation without making module import connect.
+psycopg = SimpleNamespace(connect=_connect_postgresql)
 
 SOURCE_ENV = "DATABASE_URL"
 TARGET_ENV = "ZENDOC_BACKUP_VERIFY_DATABASE_URL"
 RESET_ENV = "ZENDOC_BACKUP_VERIFY_ALLOW_RESET"
 KEEP_ENV = "ZENDOC_BACKUP_VERIFY_KEEP_RESTORE"
+SOURCE_REF_ENV = "ZENDOC_EXPECTED_SUPABASE_PROJECT_REF"
+TARGET_REF_ENV = "ZENDOC_BACKUP_VERIFY_TARGET_PROJECT_REF"
+PRODUCTION_REF_ENV = "ZENDOC_PRODUCTION_SUPABASE_PROJECT_REF"
+SYNTHETIC_SOURCE_ENV = "ZENDOC_BACKUP_VERIFY_ALLOW_SYNTHETIC_SOURCE"
 
 CORE_TABLES = (
     "users",
@@ -43,6 +60,34 @@ def _parse_pg_url(value: str, label: str):
     if not parsed.hostname or not database:
         raise RuntimeError(f"{label} must include a host and database name.")
     return parsed, database
+
+
+def _validate_nonproduction_targets(source_url: str, target_url: str, environ=None):
+    """Require explicitly identified, isolated Supabase projects and synthetic source data."""
+    env = os.environ if environ is None else environ
+    if str(env.get("ZENDOC_DATABASE_ENV") or "").strip().lower() != "nonproduction":
+        raise RuntimeError("ZENDOC_DATABASE_ENV must be nonproduction for a backup/restore drill.")
+    if str(env.get(SYNTHETIC_SOURCE_ENV) or "").strip().lower() != "true":
+        raise RuntimeError(f"{SYNTHETIC_SOURCE_ENV}=true is required; source must contain synthetic test data only.")
+    source_ref = str(env.get(SOURCE_REF_ENV) or "").strip()
+    target_ref = str(env.get(TARGET_REF_ENV) or "").strip()
+    production_ref = str(env.get(PRODUCTION_REF_ENV) or "").strip()
+    if not source_ref or not target_ref or not production_ref:
+        raise RuntimeError("Set explicit source, scratch, and known production project refs in the operator environment.")
+    if source_ref.lower() == production_ref.lower() or target_ref.lower() == production_ref.lower():
+        raise RuntimeError("Source and scratch Supabase refs must both differ from the known production ref.")
+
+    for label, raw_url, expected_ref in (
+        (SOURCE_ENV, source_url, source_ref),
+        (TARGET_ENV, target_url, target_ref),
+    ):
+        parsed, database = _parse_pg_url(raw_url, label)
+        if (parsed.hostname or "").lower() != f"db.{expected_ref}.supabase.co".lower():
+            raise RuntimeError(f"{label} must match its explicit non-production Supabase project ref and use a direct host.")
+        if parsed.port == 6543 or "pooler.supabase.com" in (parsed.hostname or "").lower():
+            raise RuntimeError(f"{label} must use a direct connection for pg_dump/pg_restore.")
+        if not any(marker in database.lower() for marker in ("verify", "scratch")):
+            raise RuntimeError(f"{label} database name must contain 'verify' or 'scratch'.")
 
 
 def _pg_env(url: str):
@@ -92,6 +137,26 @@ def _reset_scratch(conn):
     conn.commit()
 
 
+def _assert_scratch_schema_empty(conn):
+    row = conn.execute(
+        """SELECT EXISTS(
+             SELECT 1 FROM pg_class c
+             JOIN pg_namespace n ON n.oid=c.relnamespace
+             WHERE n.nspname='public'
+             UNION ALL
+             SELECT 1 FROM pg_proc p
+             JOIN pg_namespace n ON n.oid=p.pronamespace
+             WHERE n.nspname='public'
+             UNION ALL
+             SELECT 1 FROM pg_type t
+             JOIN pg_namespace n ON n.oid=t.typnamespace
+             WHERE n.nspname='public' AND t.typtype IN ('c','d','e','r','m')
+           ) AS has_objects"""
+    ).fetchone()
+    if row and bool(row[0]):
+        raise RuntimeError("Scratch public schema is not empty; refusing to drop or overwrite existing objects/data.")
+
+
 def main() -> int:
     source_url = str(os.environ.get(SOURCE_ENV) or "").strip()
     target_url = str(os.environ.get(TARGET_ENV) or "").strip()
@@ -109,6 +174,12 @@ def main() -> int:
             f"FAIL: {RESET_ENV}=true is required because the scratch database will be reset.",
             file=sys.stderr,
         )
+        return 2
+
+    try:
+        _validate_nonproduction_targets(source_url, target_url)
+    except RuntimeError as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
         return 2
 
     source_parsed, source_db = _parse_pg_url(source_url, SOURCE_ENV)
@@ -148,6 +219,7 @@ def main() -> int:
             raise RuntimeError("pg_dump produced an empty backup file.")
 
         target_conn = psycopg.connect(target_url, autocommit=False)
+        _assert_scratch_schema_empty(target_conn)
         _reset_scratch(target_conn)
 
         subprocess.run(

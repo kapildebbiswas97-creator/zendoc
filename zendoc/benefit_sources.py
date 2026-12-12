@@ -75,6 +75,23 @@ SOURCES: tuple[BenefitSource, ...] = (
         notes="Personal health data requires ABDM-compliant consent, sandbox certification, security testing, and production approval.",
     ),
     BenefitSource(
+        source_id="jan_aushadhi",
+        name="Pradhan Mantri Bhartiya Janaushadhi Pariyojana (PMBJP)",
+        owner="Pharmaceuticals & Medical Devices Bureau of India / Ministry of Chemicals & Fertilizers",
+        source_type=PUBLIC_PORTAL,
+        geography="INDIA",
+        categories=("generic_medicines", "affordable_pharmacy", "medicine_affordability", "jan_aushadhi"),
+        official_url="https://www.janaushadhi.gov.in/",
+        integration_status="PUBLIC_PRODUCT_LIST_AND_KENDRA_LOCATOR_AVAILABLE",
+        personal_data_allowed=False,
+        notes=(
+            "PMBJP Kendras sell WHO-GMP-certified generic medicines at up to 50-90% below branded MRP. "
+            "Product MRP and Kendra directory are public data. "
+            "Actual stock availability at a specific Kendra is not confirmed by ZENDOC without live data. "
+            "Do not represent Jan Aushadhi prices as guaranteed pharmacy quotes."
+        ),
+    ),
+    BenefitSource(
         source_id="pmjay",
         name="Ayushman Bharat - PM-JAY",
         owner="National Health Authority",

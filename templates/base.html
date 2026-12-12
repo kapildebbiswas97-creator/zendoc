@@ -376,6 +376,7 @@
   </footer>
 
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  {% if config.get('DIRECT_UPLOADS_ENABLED') %}<script src="{{ url_for('static', filename='direct_uploads.js') }}" defer></script>{% endif %}
   {% if current_user %}<script src="{{ url_for('static', filename='incoming_calls.js') }}" defer></script>{% endif %}
   {% if current_user %}<script src="{{ url_for('static', filename='copilot.js') }}" defer></script>{% endif %}
   <script src="{{ url_for('static', filename='pwa.js') }}" defer></script>

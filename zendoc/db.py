@@ -22,9 +22,29 @@ def get_db():
     if "db" not in g:
         try:
             if current_app.config.get("DATABASE_ENGINE") == "postgresql":
-                from .postgres_backend import connect_postgresql
+                from .postgres_backend import connect_postgresql, create_postgresql_pool
 
-                g.db = connect_postgresql(current_app.config["DATABASE_URL"])
+                pool = current_app.extensions.get("zendoc_postgres_pool")
+                if pool is None:
+                    pool = create_postgresql_pool(
+                        current_app.config["DATABASE_URL"],
+                        max_size=current_app.config.get("DATABASE_POOL_MAX_SIZE", 1),
+                        timeout=current_app.config.get("DATABASE_POOL_TIMEOUT", 3),
+                        connect_timeout=current_app.config.get("DATABASE_CONNECT_TIMEOUT", 10),
+                        statement_timeout_ms=current_app.config.get("DATABASE_STATEMENT_TIMEOUT_MS", 15000),
+                        lock_timeout_ms=current_app.config.get("DATABASE_LOCK_TIMEOUT_MS", 5000),
+                        idle_transaction_timeout_ms=current_app.config.get("DATABASE_IDLE_TRANSACTION_TIMEOUT_MS", 10000),
+                        require_ssl=current_app.config.get("DATABASE_REQUIRE_SSL", current_app.config.get("ZENDOC_ENV") == "production"),
+                    )
+                    current_app.extensions["zendoc_postgres_pool"] = pool
+                g.db = connect_postgresql(
+                    current_app.config["DATABASE_URL"],
+                    pool=pool,
+                    statement_timeout_ms=current_app.config.get("DATABASE_STATEMENT_TIMEOUT_MS", 15000),
+                    lock_timeout_ms=current_app.config.get("DATABASE_LOCK_TIMEOUT_MS", 5000),
+                    idle_transaction_timeout_ms=current_app.config.get("DATABASE_IDLE_TRANSACTION_TIMEOUT_MS", 10000),
+                    pool_timeout=current_app.config.get("DATABASE_POOL_TIMEOUT", 3),
+                )
             else:
                 g.db = sqlite3.connect(current_app.config["DATABASE"], timeout=15)
                 g.db.row_factory = sqlite3.Row
@@ -54,6 +74,13 @@ def close_db(_error=None):
     db = g.pop("db", None)
     if db is not None:
         db.close()
+
+
+def close_database_pool(app):
+    """Close the process-local PostgreSQL pool when an app worker shuts down."""
+    pool = app.extensions.pop("zendoc_postgres_pool", None)
+    if pool is not None:
+        pool.close()
 
 
 def init_db():
@@ -2933,6 +2960,26 @@ def migrate_schema(db):
     db.execute(
         "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)",
         ("post_submission_request_fingerprints_v1", now_iso()),
+    )
+
+    # Batch 1 Connected Care: optional diagnostic booking links to appointments and consultations.
+    for column, ddl in {
+        "appointment_id": "INTEGER REFERENCES appointments(id) ON DELETE SET NULL",
+        "consultation_id": "INTEGER REFERENCES consultation_requests(id) ON DELETE SET NULL",
+    }.items():
+        if column not in table_columns(db, "diagnostic_bookings"):
+            db.execute(f"ALTER TABLE diagnostic_bookings ADD COLUMN {column} {ddl}")
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_diagnostic_bookings_appointment "
+        "ON diagnostic_bookings(appointment_id)"
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_diagnostic_bookings_consultation "
+        "ON diagnostic_bookings(consultation_id)"
+    )
+    db.execute(
+        "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+        ("connected_care_diagnostic_links_v1", now_iso()),
     )
 
     # Production observability: metadata-only request and integration health.

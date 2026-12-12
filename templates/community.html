@@ -46,8 +46,9 @@
 </section>
 
 <section class="grid two spaced-panel">
-  <form class="panel community-composer" method="post" enctype="multipart/form-data">
+  <form class="panel community-composer" method="post" enctype="multipart/form-data" {% if config.get('DIRECT_UPLOADS_ENABLED') %}data-zendoc-direct-upload data-upload-purpose="community_post" data-upload-max-bytes="26214400"{% endif %}>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if config.get('DIRECT_UPLOADS_ENABLED') %}<input type="hidden" name="upload_intent_id" value="">{% endif %}
     <input type="hidden" name="action" value="post">
     <p class="eyebrow">Create health post</p><h2>Share a healthy moment, lesson or update</h2>
     <p class="form-note">Post like a social feed, but keep it health-focused. Photos and videos stay subject to ZENDOC community safety rules.</p>
@@ -61,8 +62,9 @@
     <button type="submit">Publish health post</button>
   </form>
 
-  <form id="story-composer" class="panel community-composer community-composer--story" method="post" enctype="multipart/form-data">
+  <form id="story-composer" class="panel community-composer community-composer--story" method="post" enctype="multipart/form-data" {% if config.get('DIRECT_UPLOADS_ENABLED') %}data-zendoc-direct-upload data-upload-purpose="community_story" data-upload-max-bytes="26214400"{% endif %}>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if config.get('DIRECT_UPLOADS_ENABLED') %}<input type="hidden" name="upload_intent_id" value="">{% endif %}
     <input type="hidden" name="action" value="story">
     <p class="eyebrow">24-hour story</p><h2>Share a short update</h2>
     <label>Health lane<select name="lane" required>{% for lane in lanes %}<option value="{{ lane.id }}">{{ lane.label }}</option>{% endfor %}</select></label>

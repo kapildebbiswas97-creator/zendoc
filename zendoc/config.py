@@ -213,8 +213,24 @@ def load_config(base_dir, overrides=None):
         "VIDEO_PROVIDER": os.environ.get("ZENDOC_VIDEO_PROVIDER", "none"),
         "YOUTUBE_API_KEY": os.environ.get("ZENDOC_YOUTUBE_API_KEY", ""),
         "REQUIRE_DURABLE_DATABASE": env_bool("ZENDOC_REQUIRE_DURABLE_DATABASE", env == "production"),
+        # Keep the client pool small because Vercel may run many warm instances
+        # behind Supabase's transaction pooler. Bounds are enforced here.
+        "DATABASE_POOL_MAX_SIZE": env_int(
+            "ZENDOC_DATABASE_POOL_MAX_SIZE",
+            1 if os.environ.get("VERCEL") else 4,
+            minimum=1,
+            maximum=8,
+        ),
+        "DATABASE_POOL_TIMEOUT": env_int("ZENDOC_DATABASE_POOL_TIMEOUT", 3, minimum=1, maximum=15),
+        "DATABASE_CONNECT_TIMEOUT": env_int("ZENDOC_DATABASE_CONNECT_TIMEOUT", 10, minimum=2, maximum=30),
+        "DATABASE_REQUIRE_SSL": env_bool("ZENDOC_DATABASE_REQUIRE_SSL", env == "production"),
+        "DATABASE_STATEMENT_TIMEOUT_MS": env_int("ZENDOC_DATABASE_STATEMENT_TIMEOUT_MS", 15000, minimum=1000, maximum=120000),
+        "DATABASE_LOCK_TIMEOUT_MS": env_int("ZENDOC_DATABASE_LOCK_TIMEOUT_MS", 5000, minimum=250, maximum=30000),
+        "DATABASE_IDLE_TRANSACTION_TIMEOUT_MS": env_int("ZENDOC_DATABASE_IDLE_TRANSACTION_TIMEOUT_MS", 10000, minimum=1000, maximum=120000),
+        "POSTGRES_RLS_ENFORCED": env_bool("ZENDOC_POSTGRES_RLS_ENFORCED", False),
         "BACKUP_VERIFIED": env_bool("ZENDOC_BACKUP_VERIFIED", False),
         "STORAGE_PROVIDER": os.environ.get("ZENDOC_STORAGE_PROVIDER", "local").strip().lower(),
+        "DIRECT_UPLOADS_ENABLED": env_bool("ZENDOC_DIRECT_UPLOADS_ENABLED", False),
         "STORAGE_VERIFIED": env_bool("ZENDOC_STORAGE_VERIFIED", False),
         "TELEHEALTH_PROVIDER": os.environ.get("ZENDOC_TELEHEALTH_PROVIDER", "internal_webrtc").strip().lower(),
         "REALTIME_PROVIDER": os.environ.get("ZENDOC_REALTIME_PROVIDER", "polling").strip().lower(),
@@ -314,6 +330,16 @@ def validate_startup_config(app):
                 raise ConfigError(message)
             app.logger.critical(message)
 
+        if (
+            app.config.get("DATABASE_ENGINE") == "postgresql"
+            and app.config.get("REQUIRE_DURABLE_DATABASE")
+            and not app.config.get("POSTGRES_RLS_ENFORCED")
+        ):
+            raise ConfigError(
+                "Production PostgreSQL startup is blocked until the reviewed RLS policies "
+                "are installed and ZENDOC_POSTGRES_RLS_ENFORCED=true."
+            )
+
         if app.config.get("PUBLIC_RELEASE_REQUIRED"):
             public_missing = []
             public_base_url = str(app.config.get("PUBLIC_BASE_URL") or "").strip()
@@ -355,6 +381,12 @@ def validate_startup_config(app):
                 endpoint_url = str(app.config.get("S3_ENDPOINT_URL") or "").strip()
                 if endpoint_url and not endpoint_url.lower().startswith("https://"):
                     public_missing.append("HTTPS ZENDOC_S3_ENDPOINT_URL")
+            if storage_provider in {"vercel_blob", "vercel-blob"} and not (
+                os.environ.get("BLOB_STORE_ID")
+                or os.environ.get("BLOB_READ_WRITE_TOKEN")
+                or os.environ.get("VERCEL_BLOB_READ_WRITE_TOKEN")
+            ):
+                public_missing.append("private Vercel Blob store connection")
             if not bool(app.config.get("STORAGE_VERIFIED")):
                 public_missing.append("ZENDOC_STORAGE_VERIFIED=true")
             if connected_mode != "LIVE":

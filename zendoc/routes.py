@@ -1,4 +1,6 @@
 import hashlib
+import hmac
+import os
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -72,8 +74,15 @@ from .provider_service import (
     search_registered_providers,
     upsert_provider_profile,
 )
-from .report_intelligence import REPORT_TYPES, store_report_upload
+from .report_intelligence import REPORT_TYPES, store_report_upload, store_report_upload_from_blob
 from .record_storage import get_record_storage
+from .direct_uploads import (
+    cleanup_expired_upload_intents,
+    complete_uploaded_intent,
+    consume_uploaded_intent,
+    create_upload_intent,
+    fail_uploaded_intent,
+)
 from .organization_service import assert_resource_tenant
 from .database_reliability import backup_readiness, readiness_report
 from .data_freshness import ingestion_freshness_report
@@ -1165,7 +1174,7 @@ def appointment_status(appointment_id):
     if status not in APPOINTMENT_TRANSITIONS:
         abort(400)
     row = get_db().execute(
-        "SELECT patient_id, provider_id, status, organization_id, organization_location_id FROM appointments WHERE id=?",
+        "SELECT patient_id, provider_id, provider_name, status, organization_id, organization_location_id FROM appointments WHERE id=?",
         (appointment_id,),
     ).fetchone()
     if not row:
@@ -1203,6 +1212,44 @@ def appointment_status(appointment_id):
     create_notification(row["patient_id"], "Appointment updated", f"Appointment status changed to {status}.")
     audit("update_status", "appointment", str(appointment_id))
     get_db().commit()
+    # GAP-1: Ensure canonical timeline event for appointment status transitions
+    # using the same source/source_ref convention as appointment_continuity._timeline_event
+    # so downstream post-commit reconciliation never creates duplicate timeline rows.
+    _APPT_TIMELINE_TYPES = {
+        "confirmed": ("appointment_confirmed", "Appointment confirmed"),
+        "cancelled": ("appointment_cancelled", "Appointment cancelled"),
+        "completed": ("appointment_completed", "Appointment completed"),
+    }
+    if status in _APPT_TIMELINE_TYPES:
+        try:
+            ev_type, ev_title = _APPT_TIMELINE_TYPES[status]
+            ev_source = "OWNER_RECORDED" if g.user["role"] == "admin" else "PROVIDER_RECORDED"
+            ev_ref = f"appointment:{appointment_id}:{status}"
+            existing_ev = get_db().execute(
+                """
+                SELECT id FROM health_timeline_events
+                WHERE patient_id=? AND event_type=? AND source=? AND source_ref=?
+                LIMIT 1
+                """,
+                (row["patient_id"], ev_type, ev_source, ev_ref),
+            ).fetchone()
+            if not existing_ev:
+                add_timeline_event(
+                    patient_id=row["patient_id"],
+                    event_type=ev_type,
+                    title=ev_title,
+                    summary=f"Appointment #{appointment_id} status changed to {status} by an authorized care operator.",
+                    provider_name=row["provider_name"],
+                    source=ev_source,
+                    source_ref=ev_ref,
+                    created_by=g.user["id"],
+                )
+        except Exception:  # noqa: BLE001 — best-effort, never surface to user
+            current_app.logger.warning(
+                "appointment_status: failed to write timeline event for appointment %s -> %s",
+                appointment_id,
+                status,
+            )
     flash("Appointment status updated.", "success")
     return redirect(url_for("main.appointments"))
 
@@ -1212,6 +1259,32 @@ def appointment_status(appointment_id):
 def records():
     db = get_db()
     if request.method == "POST":
+        intent_id = str(request.form.get("upload_intent_id") or "").strip()
+        if intent_id and current_app.config.get("DIRECT_UPLOADS_ENABLED"):
+            intent_row = None
+            try:
+                intent_row, _verified = consume_uploaded_intent(intent_id, g.user["id"], "medical_record")
+                target_id = int(intent_row["target_id"] or g.user["id"])
+                if target_id != int(g.user["id"]):
+                    from .health_access import authorize_patient
+
+                    target_id = authorize_patient(g.user, target_id, "reports")
+                record_id = store_report_upload_from_blob(
+                    intent_row["pathname"], intent_row["original_filename"], intent_row["mime_type"],
+                    intent_row["expected_size_bytes"], target_id, g.user["id"], request.form,
+                )
+                create_notification(target_id, "Record uploaded", "A medical record was added.")
+                audit("upload", "medical_record", str(record_id))
+                complete_uploaded_intent(intent_id)
+                flash("Record uploaded.", "success")
+                return redirect(url_for("main.records"))
+            except Exception as error:
+                db.rollback()
+                if intent_row is not None:
+                    fail_uploaded_intent(intent_id, intent_row)
+                current_app.logger.warning("direct_upload_finalize_failed purpose=medical_record error_type=%s", type(error).__name__)
+                flash(str(error) if isinstance(error, (ValueError, PermissionError, RuntimeError)) else "The report could not be saved. Please try again.", "error")
+                return redirect(url_for("main.records"))
         upload = request.files.get("record_file")
         if not require_form_fields("title", "category"):
             return redirect(url_for("main.records"))
@@ -2277,6 +2350,18 @@ def provider_verification_status(profile_id):
 
 def _api_token_row(token, token_type):
     digest = hash_token(str(token or ""))
+    db = get_db()
+    if (
+        getattr(db, "dialect", "sqlite") == "postgresql"
+        and current_app.config.get("POSTGRES_RLS_ENFORCED")
+    ):
+        # The migration-installed SECURITY DEFINER lookup returns only the
+        # matching principal id/role. The full token row is then read under that
+        # principal's transaction-local RLS context.
+        principal = db.resolve_api_token(digest, token_type)
+        if not principal:
+            return None
+        db.set_request_identity(principal["user_id"], principal["role"])
     row = get_db().execute(
         """
         SELECT u.*, t.id AS token_id, t.expires_at AS token_expires_at,
@@ -2368,6 +2453,79 @@ def require_api_user():
 
     g.observability_actor = user
     return user, None
+
+
+@bp.post("/api/v1/upload-intents")
+def create_direct_upload_intent_route():
+    """Create an owner-bound, short-lived upload authorization ticket."""
+    if not current_app.config.get("DIRECT_UPLOADS_ENABLED"):
+        return jsonify({"error": {"code": 503, "message": "Direct uploads are not enabled."}}), 503
+    data = request.get_json(silent=True)
+    if data is None:
+        data = {}
+    elif not isinstance(data, dict):
+        return jsonify({"error": {"code": 400, "message": "A JSON object is required."}}), 400
+    api_request = bool(request.headers.get("Authorization"))
+    if api_request:
+        user, error = require_api_user()
+        if error:
+            return error
+    else:
+        user = g.user
+        if user is None:
+            return jsonify({"error": {"code": 401, "message": "Authentication required."}}), 401
+        supplied_csrf = str(data.get("csrf_token") or "")
+        expected_csrf = str(session.get("csrf_token") or "")
+        if not supplied_csrf or not expected_csrf or not hmac.compare_digest(
+            supplied_csrf.encode("utf-8"), expected_csrf.encode("utf-8")
+        ):
+            abort(400, "Invalid form token")
+
+    purpose = str(data.get("purpose") or "").strip().lower()
+    if api_request and purpose != "medical_record":
+        return jsonify({"error": {"code": 403, "message": "API uploads are limited to authorized medical reports."}}), 403
+    target_id = int(user["id"])
+    conversation_id = None
+    try:
+        if purpose == "medical_record" and api_request:
+            from .health_access import authorize_patient
+
+            target_id = authorize_patient(user, data.get("patient_id"), "reports")
+        elif purpose == "message_media":
+            conversation_id = int(data.get("conversation_id") or 0)
+            from .connect import get_conversation
+
+            get_conversation(user, conversation_id)
+        if current_app.config.get("STORAGE_PROVIDER") != "vercel_blob":
+            raise RuntimeError("Direct uploads require the private Vercel Blob storage provider.")
+        intent = create_upload_intent(
+            user["id"], purpose, data.get("filename"), data.get("mime_type"), data.get("size_bytes"),
+            target_id=target_id if purpose == "medical_record" else None,
+            conversation_id=conversation_id,
+        )
+        audit("authorize", "direct_upload", purpose, actor=user)
+        get_db().commit()
+        response = jsonify(intent)
+        response.headers["Cache-Control"] = "no-store"
+        return response, 201
+    except PermissionError as error:
+        return jsonify({"error": {"code": 403, "message": str(error)}}), 403
+    except LookupError as error:
+        return jsonify({"error": {"code": 404, "message": str(error)}}), 404
+    except (TypeError, ValueError, RuntimeError) as error:
+        return jsonify({"error": {"code": 400, "message": str(error)}}), 400
+
+
+@bp.get("/internal/cron/direct-upload-cleanup")
+def direct_upload_cleanup_cron():
+    """Bounded cleanup sweep; Vercel sends CRON_SECRET as a bearer token."""
+    secret = str(os.environ.get("CRON_SECRET") or "")
+    authorization = str(request.headers.get("Authorization") or "")
+    if not secret:
+        return jsonify({"error": "Cleanup authentication is not configured."}), 503
+    if not hmac.compare_digest(authorization, f"Bearer {secret}"):
+        return jsonify({"error": "Unauthorized."}), 401
+    return jsonify({"status": "ok", "processed": cleanup_expired_upload_intents(limit=100)})
 
 
 @bp.post("/api/v1/provider/public-entity-claims")

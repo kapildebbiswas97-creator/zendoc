@@ -108,6 +108,26 @@ def store_report_upload(upload, owner_id, uploaded_by, data):
         raise
 
 
+def store_report_upload_from_blob(storage_key, original_filename, mime_type, size_bytes, owner_id, uploaded_by, data):
+    """Persist metadata for a private Blob object already verified by direct_uploads."""
+    original = secure_filename(str(original_filename or ""))
+    if not original or not storage_key or int(size_bytes) < 1:
+        raise ValueError("Verified report upload metadata is incomplete.")
+    cursor = get_db().execute(
+        """INSERT INTO medical_records
+           (owner_id,uploaded_by,title,category,original_filename,stored_filename,mime_type,file_size,created_at)
+           VALUES (?,?,?,?,?,?,?,?,?)""",
+        (
+            int(owner_id), int(uploaded_by), str(data.get("title") or original).strip()[:180],
+            str(data.get("category") or data.get("report_type") or "Report").strip()[:80],
+            original, str(storage_key), str(mime_type), int(size_bytes), now_iso(),
+        ),
+    )
+    record_id = cursor.lastrowid
+    create_report_metadata(record_id, data)
+    return record_id
+
+
 def create_report_metadata(record_id, data):
     record = get_db().execute("SELECT * FROM medical_records WHERE id=?", (record_id,)).fetchone()
     if not record:

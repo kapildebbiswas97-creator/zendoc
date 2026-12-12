@@ -6,9 +6,9 @@ def test_explicit_operator_attestation_remains_authoritative():
     assert result == {"verified": True, "source": "explicit_operator_attestation"}
 
 
-def test_runtime_postgres_attestation_uses_runtime_evidence():
+def test_runtime_postgres_connectivity_does_not_claim_persistence_verified():
     result = persistence_attestation(environment="production", engine="postgresql", durability="durable_configured", explicit_verified=False, require_durable_database=False, database_reachable=True, migrations_ready=True, schema_ready=True)
-    assert result == {"verified": True, "source": "runtime_durable_postgresql_attestation"}
+    assert result == {"verified": False, "source": "not_verified"}
 
 
 def test_runtime_attestation_never_self_verifies_sqlite():

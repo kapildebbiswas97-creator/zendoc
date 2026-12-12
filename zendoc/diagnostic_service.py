@@ -331,6 +331,8 @@ def book_diagnostic_test(
     slot_time: str | None = None,
     user_confirmed: bool = False,
     data_mode: str | None = None,
+    appointment_id: int | None = None,
+    consultation_id: int | None = None,
 ) -> dict[str, Any]:
     """Create a diagnostic request pending acknowledgement by a real lab.
 
@@ -378,6 +380,26 @@ def book_diagnostic_test(
     test_row = db.execute("SELECT * FROM diagnostic_catalog WHERE id=?", (test_id,)).fetchone()
     if not test_row:
         raise LookupError(f"Diagnostic test #{test_id} not found.")
+
+    resolved_appt_id = int(appointment_id) if appointment_id is not None and str(appointment_id).strip() != "" else None
+    resolved_consult_id = int(consultation_id) if consultation_id is not None and str(consultation_id).strip() != "" else None
+    if resolved_appt_id is not None:
+        appt_row = db.execute("SELECT id, patient_id FROM appointments WHERE id=?", (resolved_appt_id,)).fetchone()
+        if not appt_row:
+            raise LookupError(f"Appointment #{resolved_appt_id} not found.")
+        if int(appt_row["patient_id"]) != int(patient_id):
+            raise PermissionError("Cannot link a diagnostic request to another patient's appointment.")
+    if resolved_consult_id is not None:
+        consult_row = db.execute(
+            "SELECT id, patient_id, appointment_id FROM consultation_requests WHERE id=?",
+            (resolved_consult_id,),
+        ).fetchone()
+        if not consult_row:
+            raise LookupError(f"Consultation #{resolved_consult_id} not found.")
+        if int(consult_row["patient_id"]) != int(patient_id):
+            raise PermissionError("Cannot link a diagnostic request to another patient's consultation.")
+        if resolved_appt_id is None and consult_row["appointment_id"] is not None:
+            resolved_appt_id = int(consult_row["appointment_id"])
 
     offer = db.execute(
         """
@@ -428,6 +450,8 @@ def book_diagnostic_test(
             str(slot_time or ""),
             address,
             mode,
+            str(resolved_appt_id or ""),
+            str(resolved_consult_id or ""),
         ]
     )
     request_fingerprint = hashlib.sha256(fingerprint_source.encode("utf-8")).hexdigest()
@@ -450,6 +474,8 @@ def book_diagnostic_test(
             "lab_id": lab_id,
             "lab_name": offer["lab_name"],
             "status": existing["status"],
+            "appointment_id": existing["appointment_id"] if "appointment_id" in existing.keys() else resolved_appt_id,
+            "consultation_id": existing["consultation_id"] if "consultation_id" in existing.keys() else resolved_consult_id,
             "price_inr": price,
             "collection_fee_inr": fee,
             "total_price_inr": float(existing["price_inr"]),
@@ -467,13 +493,14 @@ def book_diagnostic_test(
             """
             INSERT INTO diagnostic_bookings
             (booking_uid, patient_id, booked_by, lab_id, test_id, collection_type, scheduled_date,
-             slot_time, address, status, price_inr, organization_id, organization_location_id, request_fingerprint, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?, ?, ?)
+             slot_time, address, status, price_inr, organization_id, organization_location_id,
+             appointment_id, consultation_id, request_fingerprint, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 uid, patient_id, aid, lab_id, test_id, collection_type, scheduled_date, slot_time, address,
                 round(price + fee, 2), tenant["organization_id"], tenant["organization_location_id"],
-                request_fingerprint, now, now
+                resolved_appt_id, resolved_consult_id, request_fingerprint, now, now
             ),
         )
         booking_id = cursor.lastrowid
@@ -494,6 +521,8 @@ def book_diagnostic_test(
                     "lab_id": lab_id,
                     "lab_name": offer["lab_name"],
                     "status": existing["status"],
+                    "appointment_id": existing["appointment_id"] if "appointment_id" in existing.keys() else resolved_appt_id,
+                    "consultation_id": existing["consultation_id"] if "consultation_id" in existing.keys() else resolved_consult_id,
                     "price_inr": price,
                     "collection_fee_inr": fee,
                     "total_price_inr": float(existing["price_inr"]),
@@ -524,6 +553,9 @@ def book_diagnostic_test(
             "test_name": test_row["name"],
             "lab_id": lab_id,
             "lab_name": offer["lab_name"],
+            "provider_name": offer["lab_name"],
+            "appointment_id": resolved_appt_id,
+            "consultation_id": resolved_consult_id,
             "data_mode": mode,
         },
     )
@@ -538,6 +570,8 @@ def book_diagnostic_test(
         "lab_id": lab_id,
         "lab_name": offer["lab_name"],
         "status": "requested",
+        "appointment_id": resolved_appt_id,
+        "consultation_id": resolved_consult_id,
         "price_inr": price,
         "collection_fee_inr": fee,
         "total_price_inr": round(price + fee, 2),

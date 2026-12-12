@@ -5,8 +5,9 @@
 {% if current_user.role == 'patient' %}{% include "components/_health_memory_nav.html" %}{% endif %}
 
 <section class="grid two">
-  <form class="panel" method="post" enctype="multipart/form-data">
+  <form class="panel" method="post" enctype="multipart/form-data" {% if config.get('DIRECT_UPLOADS_ENABLED') %}data-zendoc-direct-upload data-upload-purpose="medical_record" data-upload-max-bytes="10485760"{% endif %}>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if config.get('DIRECT_UPLOADS_ENABLED') %}<input type="hidden" name="upload_intent_id" value="">{% endif %}
     <p class="eyebrow">Add to Health Memory</p><h2>Upload a report</h2>
     <label>Report title <input name="title" placeholder="e.g. Annual blood test" required></label>
     <div class="form-grid">

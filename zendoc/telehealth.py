@@ -1,4 +1,5 @@
 import hashlib
+import json
 
 from .db import get_db, is_integrity_error, now_iso
 from .organization_service import provider_resource_context, assert_resource_tenant
@@ -129,6 +130,69 @@ def get_doctor_availability(doctor_id):
     }
 
 
+def _resolve_consultation_appointment_id(db, patient_id: int, doctor_id: int, raw_appointment_id) -> int | None:
+    """Validate an explicit appointment_id or auto-link an eligible connected appointment."""
+    if raw_appointment_id not in (None, ""):
+        try:
+            appt_id = int(raw_appointment_id)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("appointment_id must be a valid integer.") from exc
+        appt = db.execute(
+            "SELECT id, patient_id, provider_id, status FROM appointments WHERE id=?",
+            (appt_id,),
+        ).fetchone()
+        if not appt:
+            raise LookupError("Appointment not found.")
+        if int(appt["patient_id"]) != int(patient_id):
+            raise PermissionError("Cannot link a consultation to another patient's appointment.")
+        if appt["provider_id"] is not None and int(appt["provider_id"]) != int(doctor_id):
+            raise ValueError("The selected appointment belongs to a different provider.")
+        return appt_id
+
+    # GAP-6: Auto-link to an active care journey's staged appointment for this
+    # patient & doctor, or fall back to the latest confirmed appointment.
+    try:
+        journeys = db.execute(
+            """
+            SELECT provenance_json FROM care_journeys
+            WHERE patient_id=? AND status='active'
+              AND state IN ('APPOINTMENT_STAGED', 'WAITING_PROVIDER', 'WAITING_VISIT')
+            ORDER BY updated_at DESC, id DESC
+            LIMIT 5
+            """,
+            (int(patient_id),),
+        ).fetchall()
+        for row in journeys:
+            try:
+                prov = json.loads(row["provenance_json"] or "{}")
+            except Exception:
+                prov = {}
+            cand_id = prov.get("appointment_id")
+            if cand_id:
+                appt = db.execute(
+                    """
+                    SELECT id FROM appointments
+                    WHERE id=? AND patient_id=? AND provider_id=? AND status IN ('requested', 'confirmed')
+                    """,
+                    (int(cand_id), int(patient_id), int(doctor_id)),
+                ).fetchone()
+                if appt:
+                    return int(appt["id"])
+    except Exception:
+        pass
+
+    confirmed = db.execute(
+        """
+        SELECT id FROM appointments
+        WHERE patient_id=? AND provider_id=? AND status='confirmed'
+        ORDER BY updated_at DESC, id DESC
+        LIMIT 1
+        """,
+        (int(patient_id), int(doctor_id)),
+    ).fetchone()
+    return int(confirmed["id"]) if confirmed else None
+
+
 def request_consultation(actor, data):
     if _value(actor, "role") != "patient":
         raise PermissionError("Only patients can request consultations.")
@@ -162,6 +226,9 @@ def request_consultation(actor, data):
     now = now_iso()
     tenant = provider_resource_context(doctor_id)
     db = get_db()
+    resolved_appointment_id = _resolve_consultation_appointment_id(
+        db, _user_id(actor), doctor_id, data.get("appointment_id")
+    )
     fingerprint_source = "|".join(
         [
             str(_user_id(actor)),
@@ -169,7 +236,7 @@ def request_consultation(actor, data):
             consultation_type,
             reason[:500],
             str(data.get("scheduled_for") or ""),
-            str(data.get("appointment_id") or ""),
+            str(resolved_appointment_id or ""),
         ]
     )
     request_fingerprint = hashlib.sha256(fingerprint_source.encode("utf-8")).hexdigest()
@@ -198,7 +265,7 @@ def request_consultation(actor, data):
             (
                 _user_id(actor),
                 doctor_id,
-                data.get("appointment_id"),
+                resolved_appointment_id,
                 consultation_type,
                 reason[:500],
                 data.get("scheduled_for"),

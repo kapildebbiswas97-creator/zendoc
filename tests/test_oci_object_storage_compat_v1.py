@@ -1,5 +1,27 @@
+import sys
+from types import ModuleType
+
 from zendoc.record_storage import S3CompatibleRecordStorage
 from tests.test_milestone1 import make_app
+
+
+def install_s3_sdk_stub(monkeypatch, client_factory):
+    boto3 = ModuleType("boto3")
+    boto3.client = client_factory
+    monkeypatch.setitem(sys.modules, "boto3", boto3)
+
+    botocore = ModuleType("botocore")
+    botocore.__path__ = []
+    config = ModuleType("botocore.config")
+
+    class Config:
+        def __init__(self, *, signature_version, s3):
+            self.signature_version = signature_version
+            self.s3 = s3
+
+    config.Config = Config
+    monkeypatch.setitem(sys.modules, "botocore", botocore)
+    monkeypatch.setitem(sys.modules, "botocore.config", config)
 
 
 def test_custom_s3_endpoint_forces_path_style_sigv4(tmp_path, monkeypatch):
@@ -21,7 +43,7 @@ def test_custom_s3_endpoint_forces_path_style_sigv4(tmp_path, monkeypatch):
         captured.update(kwargs)
         return object()
 
-    monkeypatch.setattr("boto3.client", fake_client)
+    install_s3_sdk_stub(monkeypatch, fake_client)
 
     with app.app_context():
         _client, settings = S3CompatibleRecordStorage()._client()
@@ -52,7 +74,7 @@ def test_native_aws_s3_does_not_force_custom_endpoint_addressing(tmp_path, monke
         captured.update(kwargs)
         return object()
 
-    monkeypatch.setattr("boto3.client", fake_client)
+    install_s3_sdk_stub(monkeypatch, fake_client)
 
     with app.app_context():
         S3CompatibleRecordStorage()._client()

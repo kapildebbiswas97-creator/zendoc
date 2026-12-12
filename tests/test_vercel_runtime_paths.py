@@ -29,7 +29,10 @@ def test_vercel_runtime_paths_use_writable_tmp_and_keep_durability_gate(monkeypa
 def test_vercel_defaults_to_production_security_unless_preview_is_explicit(monkeypatch):
     monkeypatch.delenv("ZENDOC_ENV", raising=False)
     monkeypatch.setenv("VERCEL", "1")
-
-    _normalize_hosted_environment()
-
-    assert os.environ["ZENDOC_ENV"] == "production"
+    try:
+        _normalize_hosted_environment()
+        assert os.environ["ZENDOC_ENV"] == "production"
+    finally:
+        # Hosted-mode inference is process-global; do not leak it to tests that
+        # create an explicitly configured local test application afterward.
+        os.environ.pop("ZENDOC_ENV", None)

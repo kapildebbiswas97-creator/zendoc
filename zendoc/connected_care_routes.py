@@ -593,11 +593,94 @@ def api_optimize_fulfilment():
         return _api_error(e)
 
 
+def _check_plan_allergy_conflicts(db, actor: dict, plan_id: int) -> list[dict]:
+    """Return declared-allergy conflicts for medicines in a staged fulfilment plan.
+
+    Authorizes the actor against the plan's patient before inspecting allergy
+    records so cross-user requests fail closed with PermissionError instead of
+    disclosing allergy status.
+    """
+    plan_row = db.execute("SELECT patient_id FROM fulfilment_plans WHERE id=?", (plan_id,)).fetchone()
+    if not plan_row:
+        return []
+    patient_id = int(plan_row["patient_id"])
+    verify_context_authorization(actor, patient_id, "pharmacy_fulfilment")
+
+    prof = db.execute(
+        "SELECT allergies FROM patient_health_profiles WHERE patient_id=?",
+        (patient_id,),
+    ).fetchone()
+    if not prof or not prof["allergies"]:
+        return []
+    try:
+        raw_allergies = json.loads(prof["allergies"])
+    except Exception:
+        raw_allergies = []
+    if not isinstance(raw_allergies, list):
+        return []
+    allergies = [
+        str(a).strip()
+        for a in raw_allergies
+        if str(a).strip() and str(a).strip().lower() not in {"none", "nil", "no known allergies", "nka"}
+    ]
+    if not allergies:
+        return []
+
+    items = db.execute(
+        """
+        SELECT fpi.sku_id, ms.name, ms.generic_name, ms.search_keywords
+        FROM fulfilment_plan_items fpi
+        JOIN medication_skus ms ON ms.id=fpi.sku_id
+        WHERE fpi.plan_id=?
+        """,
+        (plan_id,),
+    ).fetchall()
+    if not items:
+        return []
+
+    from .prescription_intelligence import check_medication_safety
+
+    med_inputs = [
+        {"medicine_name": f"{row['name'] or ''} {row['generic_name'] or ''}".strip()}
+        for row in items
+    ]
+    safety = check_medication_safety(med_inputs, patient_allergies=allergies)
+    conflicts = list(safety.get("allergy_alerts") or [])
+    seen_pairs = {(c.get("medication"), c.get("allergy_family")) for c in conflicts}
+
+    # Direct salt / ingredient match in case the allergy is a specific drug name
+    # not covered by KNOWN_ALLERGY_FAMILIES.
+    for row in items:
+        haystack = " ".join(
+            str(row[col] or "").lower() for col in ("name", "generic_name", "search_keywords")
+        )
+        for allergy in allergies:
+            token = allergy.lower()
+            if len(token) >= 3 and token in haystack:
+                pair = (row["name"], token)
+                if pair not in seen_pairs:
+                    seen_pairs.add(pair)
+                    conflicts.append({
+                        "alert_type": "ALLERGY_DIRECT_MATCH",
+                        "medication": row["name"],
+                        "generic_name": row["generic_name"],
+                        "matched_allergy": allergy,
+                        "severity": "CRITICAL",
+                        "description": (
+                            f"Patient has a declared allergy to '{allergy}', which matches "
+                            f"'{row['name']}' ({row['generic_name'] or 'ingredient match'})."
+                        ),
+                    })
+    return conflicts
+
+
 @bp.post("/api/v1/connected-care/orders/confirm")
 def api_confirm_order():
     """
     Submit a staged fulfilment plan as a real order.
     REQUIRES explicit user confirmation (user_confirmed=True in body).
+    Checks declared patient allergies before submission; conflicts require
+    explicit override_allergy_warning=True.
     This is the only route that places orders — all others are read/stage only.
     """
     user, err = _api_user(mutation=True)
@@ -616,6 +699,18 @@ def api_confirm_order():
             return _api_error(ValueError("plan_id is required"), 400)
         plan_id = int(plan_id_raw)
 
+        db = get_db()
+        conflicts = _check_plan_allergy_conflicts(db, user, plan_id)
+        override_allergy = body.get("override_allergy_warning") is True
+        if conflicts and not override_allergy:
+            summary = "; ".join(c["description"] for c in conflicts)
+            return jsonify({
+                "warning": f"Allergy warning detected: {summary}",
+                "allergy_conflict": True,
+                "requires_override": True,
+                "conflicts": conflicts,
+            }), 409
+
         result = submit_order_from_plan(
             plan_id=plan_id,
             actor=user,
@@ -623,6 +718,8 @@ def api_confirm_order():
             delivery_address=body.get("delivery_address"),
             expected_plan_hash=body.get("plan_hash"),
         )
+        if conflicts and override_allergy:
+            audit("connected_care.order.allergy_override", "medicine_order", result.get("order_id"), user)
         audit("connected_care.order.confirm", "medicine_order", result.get("order_id"), user)
         return jsonify({"order": result, "message": "Order placed successfully."})
     except PermissionError as e:
@@ -946,6 +1043,8 @@ def api_book_diagnostic():
         if not address:
             raise ValueError("A concrete collection address is required.")
         slot_time = str(body.get("slot_time") or "").strip() or None
+        raw_appt = body.get("appointment_id")
+        raw_consult = body.get("consultation_id")
         booking = book_diagnostic_test(
             actor=user,
             patient_id=patient_id,
@@ -956,6 +1055,8 @@ def api_book_diagnostic():
             collection_type=str(body.get("collection_type", "home_collection")),
             slot_time=slot_time,
             user_confirmed=True,
+            appointment_id=int(raw_appt) if raw_appt not in (None, "") else None,
+            consultation_id=int(raw_consult) if raw_consult not in (None, "") else None,
         )
         audit("connected_care.diagnostic.book", "diagnostic_bookings", booking.get("id"), user)
         return jsonify({"booking": booking}), 201
@@ -1152,3 +1253,183 @@ def api_orchestrate_confirm():
         return _api_error(e, 403)
     except Exception as e:
         return _api_error(e)
+
+
+# ── GAP-4: Link appointment to an existing care journey (API) ──────────────────
+
+@bp.post("/api/v1/connected-care/journey/<int:journey_id>/link-appointment")
+def api_link_appointment_to_journey(journey_id):
+    """Link a patient-owned appointment to an existing care journey.
+
+    Advances the journey through NEW -> CONTEXT_READY -> PROVIDER_SEARCH ->
+    WAITING_USER_SELECTION -> APPOINTMENT_STAGED if necessary, then stores
+    the appointment_id in the journey's provenance.  The patient must own
+    both the journey and the appointment.
+    """
+    user, err = _api_user(mutation=True)
+    if err:
+        return err
+    try:
+        body = request.get_json(force=True) or {}
+        raw_appt_id = body.get("appointment_id")
+        if not raw_appt_id:
+            raise ValueError("appointment_id is required.")
+        appointment_id = int(raw_appt_id)
+
+        from .care_journey import (
+            APPOINTMENT_STAGED,
+            CONTEXT_READY,
+            NEW,
+            PROVIDER_SEARCH,
+            WAITING_INFORMATION,
+            WAITING_USER_SELECTION,
+        )
+        from .care_journey_store import get_persisted_journey
+
+        journey_data = get_persisted_journey(journey_id, user)
+        db = get_db()
+        appt = db.execute(
+            "SELECT id, patient_id, provider_name, scheduled_for, status FROM appointments WHERE id=?",
+            (appointment_id,),
+        ).fetchone()
+        if not appt:
+            raise LookupError("Appointment not found.")
+        if int(appt["patient_id"]) != int(journey_data["patient_id"]):
+            raise PermissionError("You may only link your own appointments to a care journey.")
+
+        current_state = str(journey_data.get("state") or NEW)
+        prov = {
+            "appointment_id": appointment_id,
+            "provider_name": appt["provider_name"],
+            "scheduled_for": appt["scheduled_for"],
+            "source": "link_appointment_api",
+        }
+        if current_state == APPOINTMENT_STAGED and journey_data.get("provenance", {}).get("appointment_id") == appointment_id:
+            return jsonify({
+                "status": "OK",
+                "journey_id": journey_id,
+                "journey_state": current_state,
+                "appointment_id": appointment_id,
+                "message": "Appointment already linked to care journey.",
+            })
+
+        if current_state == WAITING_INFORMATION:
+            advance_persisted_journey(
+                user,
+                journey_id,
+                target_state=CONTEXT_READY,
+                reason="appointment context ready",
+                actor_type="user",
+                provenance=prov,
+            )
+            current_state = CONTEXT_READY
+
+        _STAGE_PATH = [
+            (NEW, CONTEXT_READY, "appointment context ready"),
+            (CONTEXT_READY, PROVIDER_SEARCH, "provider identified from appointment"),
+            (PROVIDER_SEARCH, WAITING_USER_SELECTION, "provider slot selected via appointment"),
+            (WAITING_USER_SELECTION, APPOINTMENT_STAGED, f"appointment {appointment_id} staged"),
+        ]
+        if current_state not in {NEW, CONTEXT_READY, PROVIDER_SEARCH, WAITING_USER_SELECTION}:
+            raise ValueError(f"Cannot stage appointment from journey state {current_state}.")
+
+        for from_state, to_state, reason in _STAGE_PATH:
+            if current_state == from_state:
+                advance_persisted_journey(
+                    user,
+                    journey_id,
+                    target_state=to_state,
+                    reason=reason,
+                    actor_type="user",
+                    provenance=prov,
+                )
+                current_state = to_state
+
+        audit("connected_care.journey.link_appointment", "care_journeys", str(journey_id), user)
+        db.commit()
+        journey_data = get_persisted_journey(journey_id, user)
+        return jsonify({
+            "status": "OK",
+            "journey_id": journey_id,
+            "journey_state": journey_data["state"],
+            "appointment_id": appointment_id,
+            "message": "Appointment linked to care journey.",
+        })
+    except (ValueError, LookupError, PermissionError) as e:
+        return _api_error(e)
+    except Exception as e:
+        return _api_error(e)
+
+
+# ── GAP-3: Create a care journey directly from an appointment (browser) ────────
+
+@bp.post("/connected-care/journey/from-appointment")
+def care_journey_from_appointment():
+    """Browser form endpoint: create a new care journey pre-staged with an appointment.
+
+    Posted by the appointments page confirmation banner.  Creates a fresh journey
+    and advances it to APPOINTMENT_STAGED.  Patients only.
+    """
+    uid = _current_user_id()
+    if not uid:
+        return redirect(url_for("main.login", role="patient"))
+    db = get_db()
+    user = dict(db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone() or abort(401))
+    if user.get("role") != "patient":
+        abort(403)
+
+    raw_appt_id = request.form.get("appointment_id") or ""
+    try:
+        appointment_id = int(raw_appt_id)
+    except (TypeError, ValueError):
+        abort(400)
+
+    # Verify ownership of the appointment.
+    appt = db.execute(
+        "SELECT id, patient_id, provider_name, scheduled_for, status FROM appointments WHERE id=?",
+        (appointment_id,),
+    ).fetchone()
+    if not appt or int(appt["patient_id"]) != uid:
+        abort(404)
+
+    from .care_journey import APPOINTMENT_STAGED, CONTEXT_READY, PROVIDER_SEARCH, WAITING_USER_SELECTION
+
+    prov = {
+        "source": "from_appointment",
+        "appointment_id": appointment_id,
+        "provider_name": appt["provider_name"],
+        "scheduled_for": appt["scheduled_for"],
+        "goal": f"care journey for appointment #{appointment_id} with {appt['provider_name'] or 'provider'}",
+    }
+    # Create journey with appointment provenance.
+    journey = create_persisted_journey(
+        user,
+        patient_id=uid,
+        provenance=prov,
+    )
+    journey_id = journey["id"]
+
+    # Advance to APPOINTMENT_STAGED step by step.
+    _path = [
+        (CONTEXT_READY, "appointment context ready"),
+        (PROVIDER_SEARCH, "provider identified from appointment"),
+        (WAITING_USER_SELECTION, "provider slot selected via appointment"),
+        (APPOINTMENT_STAGED, f"appointment {appointment_id} staged"),
+    ]
+    try:
+        for target_state, reason in _path:
+            advance_persisted_journey(
+                user, journey_id,
+                target_state=target_state,
+                reason=reason,
+                actor_type="user",
+                provenance=prov,
+            )
+    except Exception:  # noqa: BLE001 — partial advance is acceptable
+        current_app.logger.warning(
+            "care_journey_from_appointment: partial advance for journey %s", journey_id
+        )
+
+    audit("care_journey.from_appointment", "care_journeys", str(journey_id), user)
+    db.commit()
+    return redirect(url_for("connected_care.care_journey_page"))

@@ -435,7 +435,19 @@ AGENT_REGISTRY: dict[str, AgentDefinition] = {
 
 
 def get_agent(identifier: str) -> AgentDefinition | None:
-    return AGENT_REGISTRY.get(identifier)
+    agent = AGENT_REGISTRY.get(identifier)
+    if agent:
+        return agent
+    if str(identifier or "").startswith("Corporate/") and len(str(identifier)) <= 160:
+        key = str(identifier).split("/", 1)[1]
+        if key:
+            return AgentDefinition(
+                identifier=str(identifier), name=key, purpose="Bounded Corporate AI Office workflow task.",
+                allowed_tools=[], allowed_actor_roles=["admin"], risk_level="OWNER_APPROVAL",
+                approval_requirements=["corporate_workflow_policy"], status="integration_required",
+                description="Execution is governed by the Corporate Office tool registry.",
+            )
+    return None
 
 
 def list_agents() -> list[dict]:

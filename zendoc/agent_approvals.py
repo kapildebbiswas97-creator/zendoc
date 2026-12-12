@@ -35,6 +35,7 @@ def create_approval(
     requested_by_agent: str = "ZENDOC Core Agent",
     expires_hours: int = 24,
     approver_user_id: int | None = None,
+    _defer_commit: bool = False,
 ) -> dict:
     """Create a pending approval record. Never store secrets in payload."""
     if risk_level not in {"owner_approval", "doctor_approval", "critical_blocked"}:
@@ -71,8 +72,33 @@ def create_approval(
         ),
     )
     approval_id = cursor.lastrowid
-    db.commit()
+    if not _defer_commit:
+        db.commit()
     return get_approval(approval_id)
+
+
+def sync_linked_approval(approval_id: int, resolver: dict, decision: str, note: str = "") -> dict:
+    """Resolve a domain-linked approval using the shared approval ledger."""
+    if decision not in {"approved", "rejected", "expired", "cancelled"}:
+        raise ValueError("Invalid linked approval decision.")
+    approval = get_approval(int(approval_id))
+    if approval["status"] != "pending":
+        raise ValueError("Linked approval is no longer pending.")
+    from .security import assert_owner
+    assert_owner(resolver)
+    now = now_iso()
+    uid = resolver["id"] if hasattr(resolver, "__getitem__") else None
+    get_db().execute(
+        """UPDATE agent_approvals SET status=?,decided_at=?,decision_note=?,resolved_at=?,
+                  resolved_by=?,resolution_note=? WHERE id=? AND status='pending'""",
+        (decision, now, str(note or "")[:500], now, int(uid) if uid else None,
+         str(note or "")[:500], int(approval_id)),
+    )
+    if approval.get("task_id"):
+        task_status = "waiting_human" if decision == "approved" else "cancelled"
+        from .agent_task_engine import sync_linked_task
+        sync_linked_task(int(approval["task_id"]), task_status, str(note or ""))
+    return get_approval(int(approval_id))
 
 
 def get_approval(approval_id: int) -> dict:

@@ -17,7 +17,23 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-import psycopg
+from types import SimpleNamespace
+
+
+def _connect_postgresql(*args, **kwargs):
+    """Load the optional libpq driver only when a restore needs a DB connection."""
+    try:
+        import psycopg
+    except ImportError as error:
+        raise RestoreError(
+            "PostgreSQL restore requires an available psycopg/libpq installation."
+        ) from error
+    return psycopg.connect(*args, **kwargs)
+
+
+# Keep operator helpers importable on machines that only have pg_dump tools or
+# SQLite. Tests and callers can still inject a connection implementation.
+psycopg = SimpleNamespace(connect=_connect_postgresql)
 
 try:
     from scripts.postgres_backup import connection_environment

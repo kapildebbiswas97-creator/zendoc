@@ -1,43 +1,39 @@
+"""Keep Native Flask deployment and OCI boundary checks together."""
+import json
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-VERCEL = ROOT / "vercel.ts"
-PACKAGE = ROOT / "package.json"
-COMPOSE = ROOT / "deploy" / "oci" / "compose.yaml"
-OCI_ENV = ROOT / "deploy" / "oci" / ".env.example"
-CADDY = ROOT / "deploy" / "oci" / "Caddyfile"
 
 
-def test_vercel_gateway_requires_https_origin_and_has_no_database_secret():
-    text = VERCEL.read_text(encoding="utf-8")
+def test_one_vercel_config_includes_flask_ai_blob_and_cleanup_routes():
+    config = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
 
-    assert "ZENDOC_ORIGIN_URL" in text
-    assert "parsedOrigin.protocol !== 'https:'" in text
-    assert "parsedOrigin.username" in text
-    assert "parsedOrigin.password" in text
-    assert "deploymentEnabled: false" in text
-    assert "x-vercel-enable-rewrite-caching" in text
-    assert "value: '0'" in text
-    assert "routes.rewrite('/:path*', `${origin}/:path*`" in text
-    assert "deploymentEnv('ZENDOC_GATEWAY_TOKEN')" in text
-    assert "'x-zendoc-gateway-token'" in text
-    assert "routes.header('/:path*'" in text
-    assert "DATABASE_URL" not in text
-    assert "POSTGRES_PASSWORD" not in text
+    assert not (ROOT / "vercel.ts").exists()
+    assert config["functions"]["app.py"]["maxDuration"] == 60
+    assert "api/**" in config["functions"]["app.py"]["excludeFiles"]
+    assert config["functions"]["api/**/*.ts"]["maxDuration"] == 60
+    assert config["functions"]["api/blob-upload.js"]["maxDuration"] == 30
+    assert config["crons"] == [
+        {"path": "/internal/cron/direct-upload-cleanup", "schedule": "0 * * * *"}
+    ]
 
 
-def test_vercel_config_is_single_source_and_dependency_is_pinned():
-    assert VERCEL.is_file()
-    assert not (ROOT / "vercel.json").exists()
+def test_native_flask_entry_and_node_manifest_keep_both_integrations():
+    entry = (ROOT / "app.py").read_text(encoding="utf-8")
+    package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
 
-    package = PACKAGE.read_text(encoding="utf-8")
-    assert '"@vercel/config": "0.7.2"' in package
-    assert '"node": "24.x"' in package
+    assert "from run import app" in entry
+    assert "ZENDOC_ORIGIN_URL" not in entry
+    assert package["engines"]["node"] == "24.x"
+    assert package["dependencies"]["@vercel/blob"] == "2.4.0"
+    assert package["dependencies"]["@ai-sdk/google"] == "4.0.137"
+    assert package["dependencies"]["ai"] == "7.1.4"
+    assert package["scripts"]["build"] == "tsc --noEmit"
 
 
 def test_postgres_is_not_published_from_oci_compose():
-    text = COMPOSE.read_text(encoding="utf-8")
+    text = (ROOT / "deploy" / "oci" / "compose.yaml").read_text(encoding="utf-8")
     db_block = text.split("  db:", 1)[1].split("\n  web:", 1)[0]
 
     assert "ports:" not in db_block
@@ -49,8 +45,8 @@ def test_postgres_is_not_published_from_oci_compose():
 
 
 def test_public_url_and_oci_origin_are_distinct_and_restore_guard_is_preserved():
-    env = OCI_ENV.read_text(encoding="utf-8")
-    compose = COMPOSE.read_text(encoding="utf-8")
+    env = (ROOT / "deploy" / "oci" / ".env.example").read_text(encoding="utf-8")
+    compose = (ROOT / "deploy" / "oci" / "compose.yaml").read_text(encoding="utf-8")
 
     assert "ZENDOC_DOMAIN=origin.zendoc.example" in env
     assert "ZENDOC_PUBLIC_BASE_URL=https://zendoc-sage.vercel.app" in env
@@ -59,10 +55,10 @@ def test_public_url_and_oci_origin_are_distinct_and_restore_guard_is_preserved()
     assert "ZENDOC_POSTGRES_RESTORE_ALLOW_RESET:" in compose
 
 
-def test_oci_origin_requires_vercel_gateway_token_except_health_probes():
-    caddy = CADDY.read_text(encoding="utf-8")
-    compose = COMPOSE.read_text(encoding="utf-8")
-    env = OCI_ENV.read_text(encoding="utf-8")
+def test_oci_origin_requires_gateway_auth_except_health_probes():
+    caddy = (ROOT / "deploy" / "oci" / "Caddyfile").read_text(encoding="utf-8")
+    compose = (ROOT / "deploy" / "oci" / "compose.yaml").read_text(encoding="utf-8")
+    env = (ROOT / "deploy" / "oci" / ".env.example").read_text(encoding="utf-8")
 
     assert "@public_health path /api/v1/health /api/v1/ready" in caddy
     assert "@vercel_gateway header X-Zendoc-Gateway-Token {$ZENDOC_GATEWAY_TOKEN}" in caddy

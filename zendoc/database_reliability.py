@@ -163,6 +163,70 @@ def postgis_status():
     }
 
 
+def postgres_rls_status():
+    """Verify RLS/FORCE and policies on the active PostgreSQL schema.
+
+    Internal migration ledgers are excluded because they are operator metadata,
+    not user-accessible application tables. Table ownership and runtime role
+    bypass are checked separately.
+    """
+    db = get_db()
+    if _dialect(db) != "postgresql":
+        return {"supported": False, "enforced": False, "detail": "RLS verification requires PostgreSQL."}
+    rows = db.execute(
+        """SELECT c.relname AS table_name, c.relrowsecurity AS rls_enabled,
+                  c.relforcerowsecurity AS rls_forced,
+                  COALESCE(p.policy_count, 0) AS policy_count
+           FROM pg_class c
+           JOIN pg_namespace n ON n.oid=c.relnamespace
+           LEFT JOIN (
+             SELECT schemaname, tablename, COUNT(*) AS policy_count
+             FROM pg_policies GROUP BY schemaname, tablename
+           ) p ON p.schemaname=n.nspname AND p.tablename=c.relname
+           WHERE c.relkind IN ('r','p') AND n.nspname=current_schema()
+             AND c.relname NOT IN ('schema_migrations','zendoc_schema_migrations')
+           ORDER BY c.relname"""
+    ).fetchall()
+    role = db.execute(
+        """SELECT r.rolname, r.rolsuper, r.rolbypassrls
+           FROM pg_roles r WHERE r.rolname=current_user"""
+    ).fetchone()
+    owned = db.execute(
+        """SELECT COUNT(*) AS owned_count FROM pg_class c
+           JOIN pg_namespace n ON n.oid=c.relnamespace
+           WHERE n.nspname=current_schema() AND c.relkind IN ('r','p') AND c.relowner=(
+             SELECT oid FROM pg_roles WHERE rolname=current_user
+           )"""
+    ).fetchone()
+    bridge = db.execute(
+        """SELECT to_regprocedure('zendoc_private.current_actor_id()') AS actor_id_fn,
+                  to_regprocedure('zendoc_private.current_actor_role()') AS actor_role_fn,
+                  to_regprocedure('zendoc_private.resolve_api_token(text,text)') AS api_token_fn"""
+    ).fetchone()
+    missing = [
+        str(row["table_name"])
+        for row in rows
+        if not bool(row["rls_enabled"]) or not bool(row["rls_forced"]) or int(row["policy_count"] or 0) < 1
+    ]
+    bypasses = bool(role and (role["rolsuper"] or role["rolbypassrls"]))
+    owns_tables = bool(owned and int(owned["owned_count"] or 0) > 0)
+    missing_bridge = [
+        name for name in ("actor_id_fn", "actor_role_fn", "api_token_fn")
+        if not bridge or not bridge[name]
+    ]
+    verified = bool(rows) and not missing and not bypasses and not owns_tables and not missing_bridge
+    return {
+        "supported": True,
+        "enforced": verified,
+        "table_count": len(rows),
+        "missing_rls_or_force_or_policy": missing,
+        "runtime_role": str(role["rolname"]) if role else None,
+        "runtime_role_bypasses_rls": bypasses,
+        "runtime_role_owns_tables": owns_tables,
+        "missing_identity_bridge_functions": missing_bridge,
+    }
+
+
 def deployment_identity():
     """Return non-secret deployment metadata when provided by the hosting platform.
 
@@ -246,6 +310,12 @@ def readiness_report():
         integrity = sqlite_integrity_status()
         report["integrity"] = integrity
         if integrity.get("status") != "ok":
+            report["status"] = "not_ready"
+
+    if current_app.config.get("POSTGRES_RLS_ENFORCED"):
+        rls = postgres_rls_status()
+        report["rls"] = rls
+        if not rls.get("enforced"):
             report["status"] = "not_ready"
 
     if (

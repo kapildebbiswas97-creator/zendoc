@@ -84,6 +84,7 @@ CREATE TABLE IF NOT EXISTS corporate_tasks (
     max_attempts INTEGER NOT NULL DEFAULT 2,
     lease_expires_at TEXT,
     retry_after_at TEXT,
+    agent_task_id INTEGER REFERENCES agent_tasks(id) ON DELETE SET NULL,
     requested_by_agent TEXT NOT NULL DEFAULT 'AI_CEO',
     created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
     created_at TEXT NOT NULL,
@@ -100,6 +101,7 @@ CREATE TABLE IF NOT EXISTS corporate_approvals (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     approval_uid TEXT NOT NULL UNIQUE,
     task_id INTEGER REFERENCES corporate_tasks(id) ON DELETE SET NULL,
+    agent_approval_id INTEGER REFERENCES agent_approvals(id) ON DELETE SET NULL,
     requesting_agent TEXT NOT NULL,
     department TEXT NOT NULL,
     requested_action TEXT NOT NULL,
@@ -555,6 +557,8 @@ def ensure_corporate_schema() -> dict:
     _ensure_column(db, "corporate_agents", "output_contract", "TEXT NOT NULL DEFAULT ''")
     _ensure_column(db, "corporate_tasks", "lease_expires_at", "TEXT")
     _ensure_column(db, "corporate_tasks", "retry_after_at", "TEXT")
+    _ensure_column(db, "corporate_tasks", "agent_task_id", "INTEGER REFERENCES agent_tasks(id) ON DELETE SET NULL")
+    _ensure_column(db, "corporate_approvals", "agent_approval_id", "INTEGER REFERENCES agent_approvals(id) ON DELETE SET NULL")
     _seed_state(db)
     _seed_registry(db)
     return {"status": "ready", "departments": len(DEPARTMENTS), "agents": len(AGENTS)}

@@ -7,6 +7,7 @@ used by ZENDOC to psycopg.  Credentials are never included in status output.
 from __future__ import annotations
 
 import re
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 
 LASTROWID_TABLES = {
@@ -270,11 +271,78 @@ class PostgreSQLCursor:
 class PostgreSQLConnection:
     dialect = "postgresql"
 
-    def __init__(self, connection):
+    def __init__(self, connection, pool, *, statement_timeout_ms=15000, lock_timeout_ms=5000,
+                 idle_transaction_timeout_ms=10000):
         self._connection = connection
+        self._pool = pool
+        self._closed = False
+        self._identity = None
+        self._timeouts = (
+            max(1000, int(statement_timeout_ms)),
+            max(250, int(lock_timeout_ms)),
+            max(1000, int(idle_transaction_timeout_ms)),
+        )
+
+    def _status_is_idle(self):
+        try:
+            status = self._connection.info.transaction_status
+            return status == 0 or getattr(status, "name", str(status)).upper() == "IDLE"
+        except Exception as error:
+            raise RuntimeError("Cannot safely inspect PostgreSQL transaction state.") from error
+
+    def _apply_local_context(self):
+        user_id, role = self._identity or (None, None)
+        timeout, lock_timeout, idle_timeout = self._timeouts
+        self._connection.execute(
+            "SELECT set_config('statement_timeout', %s, true), "
+            "set_config('lock_timeout', %s, true), "
+            "set_config('idle_in_transaction_session_timeout', %s, true), "
+            "set_config('zendoc.user_id', %s, true), "
+            "set_config('zendoc.role', %s, true)",
+            (str(timeout), str(lock_timeout), str(idle_timeout), str(user_id or ""), str(role or "")),
+        )
+
+    def set_request_identity(self, user_id=None, role=None):
+        """Set trusted actor context for this request's current and next transactions.
+
+        Callers must pass a user row obtained by ZENDOC's signed-session or
+        credential verification path. Values are transaction-local in PostgreSQL
+        so a pooled connection cannot carry an actor into the next request.
+        """
+        if user_id in (None, ""):
+            identity = (None, None)
+        else:
+            actor_id = int(user_id)
+            if actor_id < 1:
+                raise ValueError("PostgreSQL actor id must be positive.")
+            actor_role = str(role or "").strip().lower()
+            if actor_role and actor_role not in {"patient", "doctor", "hospital", "pharmacy", "government", "admin"}:
+                raise ValueError("PostgreSQL actor role is invalid.")
+            identity = (actor_id, actor_role or None)
+        self._identity = identity
+        # Refresh the current transaction immediately after authentication; if
+        # it is idle, SET LOCAL starts the next transaction with this context.
+        self._apply_local_context()
+
+    def resolve_api_token(self, token_hash, token_type):
+        """Use the narrowly scoped migration-installed token resolver when RLS is enabled."""
+        cursor = self.execute(
+            "SELECT user_id, role FROM zendoc_private.resolve_api_token(?, ?)",
+            (str(token_hash), str(token_type)),
+        )
+        return cursor.fetchone()
 
     def execute(self, sql, params=()):
         translated, returns_id = translate_sql(sql)
+        # SET LOCAL values are re-established at every new transaction. This is
+        # compatible with transaction-mode poolers and does not leak state when
+        # a connection is returned to the local client pool.
+        if self._status_is_idle():
+            if re.match(r"^\s*BEGIN(?:\s|$)", translated, flags=re.IGNORECASE):
+                self._connection.execute(translated, tuple(params or ()))
+                self._apply_local_context()
+                return PostgreSQLCursor(self._connection.cursor())
+            self._apply_local_context()
         cursor = self._connection.execute(translated, tuple(params or ()))
         inserted_id = None
         if returns_id:
@@ -296,21 +364,78 @@ class PostgreSQLConnection:
         self._connection.rollback()
 
     def close(self):
-        self._connection.close()
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            if not getattr(self._connection, "closed", False) and not self._status_is_idle():
+                self._connection.rollback()
+        except Exception:
+            pass
+        self._pool.putconn(self._connection)
 
 
-def connect_postgresql(database_url):
+def normalize_transaction_pooler_url(database_url, *, require_ssl=True):
+    url = str(database_url or "").strip().replace("postgresql+psycopg://", "postgresql://", 1)
+    parts = urlsplit(url)
+    if parts.scheme not in {"postgres", "postgresql"} or not parts.hostname:
+        raise ValueError("DATABASE_URL must be a PostgreSQL connection URI.")
+    query = parse_qsl(parts.query, keep_blank_values=True)
+    options = dict(query)
+    require_ssl = bool(require_ssl or parts.hostname.lower().endswith((".supabase.co", ".pooler.supabase.com")))
+    if require_ssl and options.get("sslmode", "").lower() == "disable":
+        raise ValueError("PostgreSQL TLS is required; sslmode=disable is not allowed.")
+    if require_ssl and not options.get("sslmode"):
+        query.append(("sslmode", "require"))
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
+
+
+def create_postgresql_pool(database_url, *, max_size=1, timeout=3, connect_timeout=10,
+                           statement_timeout_ms=15000, lock_timeout_ms=5000,
+                           idle_transaction_timeout_ms=10000, require_ssl=True):
     try:
-        import psycopg
         from psycopg.rows import dict_row
-    except ImportError as error:  # pragma: no cover - exercised only in a misbuilt deployment
+        from psycopg_pool import ConnectionPool
+    except ImportError as error:  # pragma: no cover - exercised in a misbuilt deployment
         raise RuntimeError(
-            "PostgreSQL is configured but the psycopg driver is unavailable. Install project requirements."
+            "PostgreSQL pooling is configured but psycopg-pool is unavailable. Install project requirements."
         ) from error
 
-    url = str(database_url).replace("postgresql+psycopg://", "postgresql://", 1)
-    connection = psycopg.connect(url, row_factory=dict_row, connect_timeout=10)
-    return PostgreSQLConnection(connection)
+    url = normalize_transaction_pooler_url(database_url, require_ssl=require_ssl)
+    pool = ConnectionPool(
+        conninfo=url,
+        min_size=0,
+        max_size=max(1, min(int(max_size), 8)),
+        timeout=max(1, min(int(timeout), 15)),
+        max_idle=60,
+        max_lifetime=300,
+        check=ConnectionPool.check_connection,
+        kwargs={
+            "row_factory": dict_row,
+            "connect_timeout": max(2, min(int(connect_timeout), 30)),
+            # Supabase shared transaction pooling does not preserve prepared
+            # statements across backend transactions.
+            "prepare_threshold": None,
+        },
+        open=True,
+    )
+    return pool
+
+
+def connect_postgresql(database_url, *, pool, statement_timeout_ms=15000,
+                       lock_timeout_ms=5000, idle_transaction_timeout_ms=10000,
+                       pool_timeout=3):
+    try:
+        connection = pool.getconn(timeout=max(1, min(int(pool_timeout), 15)))
+    except Exception as error:
+        raise RuntimeError("PostgreSQL connection pool could not provide a healthy connection.") from error
+    return PostgreSQLConnection(
+        connection,
+        pool,
+        statement_timeout_ms=statement_timeout_ms,
+        lock_timeout_ms=lock_timeout_ms,
+        idle_transaction_timeout_ms=idle_transaction_timeout_ms,
+    )
 
 
 def is_postgresql_integrity_error(error):

@@ -232,14 +232,29 @@ def get_patient_care_graph(patient_id: int, actor: Any = None) -> dict[str, Any]
                 "label": f"Fulfilled by {o.get('pharmacy_name') or 'Pharmacy'}",
             })
 
-    # Diagnostic Booking -> Report Record
+    # Diagnostic Booking -> Appointment / Consultation / Report Record
     for db_item in diag_bookings:
-        if db_item.get("report_record_id"):
+        item_dict = dict(db_item)
+        if item_dict.get("appointment_id"):
             edges.append({
-                "from": f"diagnostic_booking:{db_item['id']}",
-                "to": f"medical_record:{db_item['report_record_id']}",
+                "from": f"appointment:{item_dict['appointment_id']}",
+                "to": f"diagnostic_booking:{item_dict['id']}",
+                "relation": "LINKED_DIAGNOSTIC",
+                "label": f"Diagnostic {item_dict['test_name']} linked to appointment #{item_dict['appointment_id']}",
+            })
+        if item_dict.get("consultation_id"):
+            edges.append({
+                "from": f"consultation:{item_dict['consultation_id']}",
+                "to": f"diagnostic_booking:{item_dict['id']}",
+                "relation": "ORDERED_IN_CONSULTATION",
+                "label": f"Diagnostic {item_dict['test_name']} linked to consultation #{item_dict['consultation_id']}",
+            })
+        if item_dict.get("report_record_id"):
+            edges.append({
+                "from": f"diagnostic_booking:{item_dict['id']}",
+                "to": f"medical_record:{item_dict['report_record_id']}",
                 "relation": "GENERATED_REPORT",
-                "label": f"Report for {db_item['test_name']}",
+                "label": f"Report for {item_dict['test_name']}",
             })
 
     # Order -> Reminder

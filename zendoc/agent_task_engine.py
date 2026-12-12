@@ -68,6 +68,7 @@ def create_agent_task(
     idempotency_key: str | None = None,
     metadata: dict | None = None,
     actor=None,
+    _defer_commit: bool = False,
 ) -> dict:
     """Create a persistent agent task. Returns the created task dict."""
     from .agent_registry import get_agent
@@ -115,10 +116,28 @@ def create_agent_task(
         ),
     )
     task_id = cursor.lastrowid
-    db.commit()
+    if not _defer_commit:
+        db.commit()
     task = get_agent_task(task_id)
-    _publish_task_event(task, actor, "created")
+    if not _defer_commit:
+        _publish_task_event(task, actor, "created")
     return task
+
+
+def sync_linked_task(task_id: int, status: str, summary: str = "") -> dict:
+    """Update a shared task from a domain workflow within its current transaction."""
+    if status not in TASK_STATUSES:
+        raise ValueError("Invalid linked task status.")
+    now = now_iso()
+    terminal = status in {"completed", "failed", "cancelled"}
+    get_db().execute(
+        """UPDATE agent_tasks SET status=?,result_summary=?,updated_at=?,
+                  completed_at=CASE WHEN ? THEN ? ELSE completed_at END,
+                  started_at=CASE WHEN ?='running' THEN ? ELSE started_at END
+           WHERE id=?""",
+        (status, redact_operational_text(summary, 300), now, terminal, now, status, now, int(task_id)),
+    )
+    return get_agent_task(int(task_id))
 
 
 def get_agent_task(task_id: int, actor=None) -> dict:

@@ -1,6 +1,20 @@
+import os
+
 from zendoc.database_reliability import deployment_identity, readiness_report
 from tests.test_milestone1 import make_app
 from scripts.verify_deployment import DeploymentProbeError, get_json
+
+
+def make_render_test_app(tmp_path, monkeypatch):
+    # Start from an unconfigured environment so this test verifies hosted-mode
+    # inference, then let monkeypatch restore the caller's original value.
+    monkeypatch.delenv("ZENDOC_ENV", raising=False)
+    try:
+        return make_app(tmp_path)
+    finally:
+        # create_app promotes hosted runtimes to production; don't leak that
+        # process-wide normalization into unrelated tests.
+        os.environ.pop("ZENDOC_ENV", None)
 
 
 def test_render_deployment_identity_is_non_secret_and_exposes_commit(tmp_path, monkeypatch):
@@ -9,7 +23,7 @@ def test_render_deployment_identity_is_non_secret_and_exposes_commit(tmp_path, m
     monkeypatch.setenv("RENDER_EXTERNAL_HOSTNAME", "zendoc.example.onrender.com")
     monkeypatch.setenv("RENDER_GIT_COMMIT", "abcdef1234567890abcdef1234567890abcdef12")
 
-    app = make_app(tmp_path)
+    app = make_render_test_app(tmp_path, monkeypatch)
     with app.app_context():
         identity = deployment_identity()
         assert identity["platform"] == "render"

@@ -467,7 +467,7 @@ def test_consequential_actions_require_founder_decision_and_never_execute(owner_
         approvals = [
             dict(row)
             for row in get_db().execute(
-                "SELECT id,status,requested_action,execution_result FROM corporate_approvals ORDER BY id"
+                "SELECT id,status,requested_action,execution_result,agent_approval_id FROM corporate_approvals ORDER BY id"
             ).fetchall()
         ]
         assert len(approvals) >= 2
@@ -479,6 +479,17 @@ def test_consequential_actions_require_founder_decision_and_never_execute(owner_
             ).fetchall()
         ]
         assert request_tasks and all(item["status"] == "blocked_approval" for item in request_tasks)
+        links = get_db().execute(
+            """SELECT c.id,c.agent_task_id,a.id AS shared_approval_id
+               FROM corporate_tasks c JOIN corporate_approvals a ON a.task_id=c.id
+               WHERE c.risk_level='consequential'"""
+        ).fetchall()
+        assert links and all(item["agent_task_id"] for item in links)
+        assert all(item["shared_approval_id"] for item in links)
+        assert all(
+            get_db().execute("SELECT status FROM agent_tasks WHERE id=?", (item["agent_task_id"],)).fetchone()["status"] == "waiting_approval"
+            for item in links
+        )
 
     approve_id = approvals[0]["id"]
     response = client.post(
@@ -497,6 +508,13 @@ def test_consequential_actions_require_founder_decision_and_never_execute(owner_
             "SELECT status FROM corporate_tasks WHERE approval_id=?", (approve_id,)
         ).fetchone())
         assert linked["status"] == "awaiting_human_execution"
+        shared = dict(get_db().execute(
+            """SELECT a.status AS approval_status,t.status AS task_status
+               FROM corporate_approvals c JOIN agent_approvals a ON a.id=c.agent_approval_id
+               JOIN corporate_tasks d ON d.id=c.task_id JOIN agent_tasks t ON t.id=d.agent_task_id
+               WHERE c.id=?""", (approve_id,)
+        ).fetchone())
+        assert shared == {"approval_status": "approved", "task_status": "waiting_human"}
 
     reject_id = approvals[1]["id"]
     client.post(

@@ -120,8 +120,9 @@
         {% include "components/_message_bubbles.html" %}
       </div>
 
-      <form method="post" class="message-composer message-composer--premium" enctype="multipart/form-data" data-zendoc-message-composer>
+      <form method="post" class="message-composer message-composer--premium" enctype="multipart/form-data" data-zendoc-message-composer {% if config.get('DIRECT_UPLOADS_ENABLED') %}data-zendoc-direct-upload data-upload-purpose="message_media" data-upload-max-bytes="26214400"{% endif %}>
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% if config.get('DIRECT_UPLOADS_ENABLED') %}<input type="hidden" name="upload_intent_id" value="">{% endif %}
         <input type="hidden" name="action" value="send">
         <input type="hidden" name="conversation_id" value="{{ selected.id }}">
 

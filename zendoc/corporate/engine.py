@@ -846,6 +846,25 @@ def plan_objective(objective_id: int, actor) -> dict:
                 now,
             ),
         )
+        corporate_task = row("SELECT id FROM corporate_tasks WHERE task_uid=?", (task_uid,))
+        if corporate_task:
+            from ..agent_task_engine import create_agent_task
+            shared = create_agent_task(
+                task_type=f"corporate:{tool.key}",
+                requested_by=int(human_id(actor)),
+                assigned_agent=f"Corporate/{item['agent']}",
+                priority=objective.get("priority") or "normal",
+                risk_level="owner_approval" if tool.risk == CONSEQUENTIAL else "low_risk",
+                max_attempts=max_attempts,
+                idempotency_key=f"corporate:{task_uid}",
+                metadata={"corporate_task_uid": task_uid, "objective_id": int(objective_id), "tool_key": tool.key},
+                actor=actor,
+                _defer_commit=True,
+            )
+            get_db().execute(
+                "UPDATE corporate_tasks SET agent_task_id=? WHERE id=?",
+                (int(shared["id"]), int(corporate_task["id"])),
+            )
         planned_uids[index] = task_uid
         created.append(
             {
@@ -966,6 +985,23 @@ def _update_task(task_id: int, **fields) -> None:
         f"UPDATE corporate_tasks SET {', '.join(assignments)} WHERE id=?",
         tuple(params),
     )
+    current = row("SELECT agent_task_id,status,output_summary,error_detail FROM corporate_tasks WHERE id=?", (int(task_id),))
+    if current and current.get("agent_task_id"):
+        status_map = {
+            "queued": "queued", "running": "running", "succeeded": "completed",
+            "failed": "failed", "cancelled": "cancelled", "rejected": "cancelled",
+            "expired": "cancelled", "blocked_approval": "waiting_approval",
+            "blocked_permission": "waiting_human", "blocked_dependency": "waiting_human",
+            "blocked_agent_paused": "waiting_human", "awaiting_human_execution": "waiting_human",
+            "blocked_human_only": "waiting_human",
+        }
+        shared_status = status_map.get(current.get("status"))
+        if shared_status:
+            from ..agent_task_engine import sync_linked_task
+            sync_linked_task(
+                int(current["agent_task_id"]), shared_status,
+                current.get("output_summary") or current.get("error_detail") or "",
+            )
 
 
 def _log_event(event_type: str, task: dict, *, status: str, result: dict | None = None) -> None:
@@ -1066,6 +1102,21 @@ def _create_approval(task: dict, tool, objective: dict | None) -> dict:
         "SELECT id FROM corporate_approvals WHERE approval_uid=?", (approval_uid,)
     ).fetchone()
     approval_pk = int(dict(approval_id_row)["id"]) if approval_id_row else None
+    from ..agent_approvals import create_approval
+    shared_approval = create_approval(
+        requested_by_user_id=int(task["created_by"]),
+        action_type=f"corporate:{tool.key}",
+        payload_summary=reason,
+        risk_level="owner_approval",
+        task_id=int(task["agent_task_id"]) if task.get("agent_task_id") else None,
+        requested_by_agent=str(task["assigned_agent"]),
+        expires_hours=168,
+        _defer_commit=True,
+    )
+    get_db().execute(
+        "UPDATE corporate_approvals SET agent_approval_id=? WHERE id=?",
+        (int(shared_approval["id"]), approval_pk),
+    )
     _update_task(
         int(task["id"]),
         status="blocked_approval",
@@ -1600,6 +1651,9 @@ def decide_approval(approval_id: int, actor, decision: str, note: str = "") -> d
             entity_id=record["approval_uid"],
             detail={"expires_at": record.get("expires_at")},
         )
+        if record.get("agent_approval_id"):
+            from ..agent_approvals import sync_linked_approval
+            sync_linked_approval(int(record["agent_approval_id"]), actor, "expired", "Approval request expired.")
         get_db().commit()
         return approval_public(row("SELECT * FROM corporate_approvals WHERE id=?", (int(approval_id),))) or {}
 
@@ -1649,6 +1703,13 @@ def decide_approval(approval_id: int, actor, decision: str, note: str = "") -> d
             )
         action = "approval.rejected"
         message = "Founder rejected the request. Nothing was executed."
+
+    if record.get("agent_approval_id"):
+        from ..agent_approvals import sync_linked_approval
+        sync_linked_approval(
+            int(record["agent_approval_id"]), actor,
+            "approved" if decision == "approve" else "rejected", note,
+        )
 
     actor_type, actor_key, _ = human_actor(actor)
     audit(
@@ -1855,7 +1916,7 @@ def recover_stale_tasks(actor, stale_after_seconds: int = 900) -> dict:
     expired_approvals: list[str] = []
     for task in stale:
         pending = rows(
-            "SELECT id,approval_uid,expires_at FROM corporate_approvals "
+            "SELECT id,approval_uid,agent_approval_id,expires_at FROM corporate_approvals "
             "WHERE task_id=? AND status='pending'",
             (int(task["id"]),),
         )
@@ -1876,6 +1937,12 @@ def recover_stale_tasks(actor, stale_after_seconds: int = 900) -> dict:
                     int(approval["id"]),
                 ),
             )
+            if approval.get("agent_approval_id"):
+                from ..agent_approvals import sync_linked_approval
+                sync_linked_approval(
+                    int(approval["agent_approval_id"]), actor, "cancelled",
+                    "Execution lease elapsed; recovery cancelled the pending request.",
+                )
             cancelled_approvals.append(approval["approval_uid"])
         _update_task(
             int(task["id"]),
@@ -1903,7 +1970,7 @@ def recover_stale_tasks(actor, stale_after_seconds: int = 900) -> dict:
         _refresh_objective_status(task.get("objective_id"))
 
     overdue = rows(
-        "SELECT a.id,a.approval_uid,a.task_id,a.expires_at,t.task_uid "
+        "SELECT a.id,a.approval_uid,a.agent_approval_id,a.task_id,a.expires_at,t.task_uid "
         "FROM corporate_approvals a LEFT JOIN corporate_tasks t ON t.id=a.task_id "
         "WHERE a.status='pending' AND a.expires_at IS NOT NULL AND a.expires_at<>''"
     )
@@ -1923,6 +1990,12 @@ def recover_stale_tasks(actor, stale_after_seconds: int = 900) -> dict:
             ),
         )
         expired_approvals.append(approval["approval_uid"])
+        if approval.get("agent_approval_id"):
+            from ..agent_approvals import sync_linked_approval
+            sync_linked_approval(
+                int(approval["agent_approval_id"]), actor, "expired",
+                "Approval request expired during recovery.",
+            )
         if approval.get("task_id"):
             linked = get_task_record(int(approval["task_id"]))
             if linked and linked.get("status") not in TASK_TERMINAL:
@@ -1974,7 +2047,7 @@ def cancel_task(actor, task_id: int) -> dict:
     if task["status"] in {"succeeded", "awaiting_human_execution"}:
         raise CorporateTaskError("Completed or human-execution tasks cannot be cancelled.")
     pending_approvals = rows(
-        "SELECT id FROM corporate_approvals WHERE task_id=? AND status='pending'",
+        "SELECT id,agent_approval_id FROM corporate_approvals WHERE task_id=? AND status='pending'",
         (int(task_id),),
     )
     now = utc_now()
@@ -1995,6 +2068,12 @@ def cancel_task(actor, task_id: int) -> dict:
                 int(approval["id"]),
             ),
         )
+        if approval.get("agent_approval_id"):
+            from ..agent_approvals import sync_linked_approval
+            sync_linked_approval(
+                int(approval["agent_approval_id"]), actor, "cancelled",
+                "Linked corporate task cancelled by the human founder.",
+            )
     _update_task(
         int(task_id),
         status="cancelled",
