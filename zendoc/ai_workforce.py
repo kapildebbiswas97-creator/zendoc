@@ -14,7 +14,7 @@ import hashlib
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from .agent_task_engine import create_agent_task
+from .execution_service import create_execution_task
 from .audit_privacy import redact_operational_text
 from .db import get_db
 from .event_bus import publish_event
@@ -155,7 +155,7 @@ def enqueue_incident_case(
         return {"created": False, "task": dict(existing), "plan": plan}
 
     priority = {"low": "low", "medium": "normal", "high": "high", "critical": "critical"}[plan["severity"]]
-    task = create_agent_task(
+    task = create_execution_task(
         task_type="ai_workforce_incident",
         requested_by=_owner_id(actor),
         assigned_agent="OperationsAgent",

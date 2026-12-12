@@ -2,15 +2,15 @@
 
 ## Scope captured
 
-`python scripts/capture_legacy_sqlite_schema.py` launches the existing Flask startup initializers against a temporary SQLite file and records the resulting DDL. It does not read PostgreSQL environment variables or connect to a network. The resulting [schema inventory](LEGACY_SQLITE_SCHEMA_INVENTORY.json) records:
+`python scripts/capture_legacy_sqlite_schema.py` launches the existing Flask startup initializers against a temporary SQLite file and records the resulting DDL. It then calls three safe lazy SQLite initializers against that same temporary database: direct uploads, integration probes, and official public-data refresh state. It does not read PostgreSQL environment variables or connect to a network. The resulting [schema inventory](LEGACY_SQLITE_SCHEMA_INVENTORY.json) records:
 
-- 180 tables created by `create_app(TESTING=True)` startup;
-- 255 explicit indexes and zero triggers;
+- 180 tables created by `create_app(TESTING=True)` startup and 3 more created by the explicit lazy SQLite initializers;
+- 257 explicit indexes, zero triggers, and the captured foreign-key dependency graph;
 - 184 statically named application-table declarations in `zendoc` source;
-- four additional lazy schema tables that are not created during app startup: `direct_upload_intents`, `integration_probe_runs`, `medical_knowledge_embeddings`, and `public_data_refresh_state`;
-- per-table SQLite DDL, definition files, candidate initializer functions, and foreign-key edges.
+- four source-declared tables not created during app startup: `direct_upload_intents`, `integration_probe_runs`, `medical_knowledge_embeddings`, and `public_data_refresh_state`; three are captured lazily, while `medical_knowledge_embeddings` is PostgreSQL/vector-extension gated and is listed as uncaptured;
+- per-table SQLite DDL, definition files, candidate initializer functions, and 331 foreign-key edges; all captured FK targets resolve and the captured dependency graph has no cycles.
 
-The startup path has 25 schema initializer functions, including monolithic `init_db()` plus 24 module initializers. Normal production PostgreSQL startup deliberately skips this entire legacy DDL path. No attempt was made to convert the SQLite snapshot automatically into PostgreSQL SQL: 159 tables use SQLite autoincrement keys, at least one table has a SQLite datetime expression, and PostgreSQL ID generation, types, `lastrowid`, FK order, booleans, timestamps, JSON text and upsert semantics need reviewed mappings.
+The startup path has 25 schema initializer functions, including monolithic `init_db()` plus 24 module initializers. Normal production PostgreSQL startup deliberately skips this entire legacy DDL path. No attempt was made to convert the SQLite snapshot automatically into PostgreSQL SQL. The source includes SQLite autoincrement keys, CHECK constraints and datetime expressions; PostgreSQL ID generation, FK cycles/order, booleans, timestamps, JSON text, binary types, `lastrowid` and upsert semantics need reviewed mappings. The inventory records exact dependency edges and any detected cycles so migration ordering can be reviewed rather than inferred.
 
 ## Migration inventory and order
 
@@ -32,6 +32,14 @@ The chosen direction is a server-signed actor assertion, not an actor id or role
 
 This is a design decision, not a verified boundary yet. It needs review for key rotation, transaction poolers, connection retries, role-change/session invalidation, background workers and transaction boundaries. RLS remains off until this is implemented and positive/negative database tests pass.
 
+The current V0001 migration still defines actor helpers that read mutable `zendoc.user_id` and `zendoc.role` settings. `postgres_rls_status()` now requires a signed-assertion verifier and private transaction-bound actor context, and rejects helpers that read those GUCs. This is a fail-closed readiness gate only: no signed assertion migration or database test has been installed, so the existing V0001/V0002 setup cannot be reported as a trusted authorization boundary and must not be enabled.
+
+## Shared task execution slice implemented
+
+`zendoc/execution_service.py` now provides one create, execute, retry, cancellation, and read interface for the existing shared `agent_tasks` record. Healthcare requests continue through the bounded healthcare task engine. Corporate tasks resolve their linked `agent_tasks` identity and continue through the governed Corporate engine, which remains authoritative for Corporate tool permissions, dependencies, evidence, leases, retries, approvals, audit and recovery. New healthcare/core-agent/specialist/workforce/research tasks and newly planned Corporate tasks are stamped with a domain marker; older Corporate records are recognized through their existing `corporate_task_uid` link. Corporate route actions and the agent task execute/retry/cancel APIs use the shared interface. Clinical and consequential tools retain their existing domain guards. A new agent cancellation endpoint only cancels queued/waiting tasks and requires owner authority to cancel a linked approval.
+
+This is a shared interface over existing durable records, not yet a full shared execution state machine. Healthcare dependency edges, one common evidence model, atomic cancellation of in-flight worker execution, unified stale-worker recovery, cross-domain orchestration planning, and the complete PostgreSQL table/tenant migration remain open work. Running healthcare tasks cannot be cancelled by the new API; cancellation is limited to queued/waiting tasks so the endpoint does not claim to stop work that may already have executed.
+
 ## Local tool availability and test boundary
 
-No `psql`, `pg_ctl`, Docker or explicitly identified disposable PostgreSQL/Supabase target was available in this environment. Therefore PostgreSQL migration execution, role grants, transaction-bound identity verification and tenant-isolation tests cannot be honestly reported as passed. The schema capture itself ran only against a temporary local SQLite database. No production database was contacted.
+No `psql`, `pg_ctl`, Docker or explicitly identified disposable PostgreSQL/Supabase target was available in this environment. Therefore PostgreSQL migration execution, role grants, transaction-bound identity verification and tenant-isolation tests cannot be honestly reported as passed. The schema capture and application tests run only against temporary/local SQLite databases. No production database was contacted.

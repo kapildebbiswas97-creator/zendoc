@@ -10,12 +10,8 @@ from __future__ import annotations
 from typing import Any
 
 from .agent_handoffs import handoff_for_intent
-from .agent_task_engine import (
-    create_agent_task,
-    execute_safe_task,
-    get_agent_task,
-    set_task_waiting,
-)
+from .agent_task_engine import get_agent_task, set_task_waiting
+from .execution_service import create_execution_task, execute_execution_task
 from .audit_privacy import redact_operational_text
 from .care_journey_store import (
     advance_persisted_journey,
@@ -336,7 +332,7 @@ def persist_specialist_result(actor: Any, result: dict, context: dict | None = N
             summary="Authenticated user supplied continuation context and advanced the specialist workflow.",
         )
 
-    task = create_agent_task(
+    task = create_execution_task(
         task_type=f"specialist_workflow:{intent}",
         requested_by=actor_id,
         assigned_agent=assigned_agent,
@@ -362,10 +358,10 @@ def persist_specialist_result(actor: Any, result: dict, context: dict | None = N
                 "The bounded specialist step completed; authenticated human continuation is required.",
             )
         else:
-            task = execute_safe_task(
+            task = execute_execution_task(
                 int(task["id"]),
                 actor,
-                handler_fn=lambda _task: (
+                healthcare_handler=lambda _task: (
                     f"{assigned_agent} specialist workflow record completed after bounded read-only execution."
                 ),
             )

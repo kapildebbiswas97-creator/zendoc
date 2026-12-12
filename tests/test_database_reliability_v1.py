@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from zendoc.database_reliability import (
+    _trusted_identity_boundary_requirements,
     backup_readiness,
     create_sqlite_backup,
     deployment_identity,
@@ -186,3 +187,33 @@ def test_explicit_deployment_platform_takes_precedence_over_render_autodetection
     identity = deployment_identity()
 
     assert identity["platform"] == "oci"
+
+
+def test_rls_identity_boundary_rejects_mutable_session_guc_identity():
+    requirements = _trusted_identity_boundary_requirements({
+        "actor_id_fn": 1,
+        "actor_role_fn": 2,
+        "api_token_fn": 3,
+        "actor_id_source": "SELECT current_setting('zendoc.user_id', true)",
+        "actor_role_source": "SELECT current_setting('zendoc.role', true)",
+    }, runtime_role="zendoc_runtime")
+
+    assert "signed_assertion_verifier" in requirements
+    assert "actor_id_does_not_trust_mutable_guc" in requirements
+    assert "actor_role_does_not_trust_mutable_guc" in requirements
+
+
+def test_rls_identity_boundary_requires_signed_transaction_bound_private_context():
+    requirements = _trusted_identity_boundary_requirements({
+        "assertion_fn": 99,
+        "assertion_security_definer": True,
+        "assertion_owner": "zendoc_identity_owner",
+        "actor_id_source": "SELECT user_id FROM zendoc_private.actor_context",
+        "actor_role_source": "SELECT role FROM zendoc_private.actor_context",
+        "assertion_source": (
+            "verify hmac(assertion, key); check nonce, expires_at, "
+            "pg_backend_pid(), txid_current()"
+        ),
+    }, runtime_role="zendoc_runtime")
+
+    assert requirements == []

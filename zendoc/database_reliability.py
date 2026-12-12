@@ -201,7 +201,18 @@ def postgres_rls_status():
     bridge = db.execute(
         """SELECT to_regprocedure('zendoc_private.current_actor_id()') AS actor_id_fn,
                   to_regprocedure('zendoc_private.current_actor_role()') AS actor_role_fn,
-                  to_regprocedure('zendoc_private.resolve_api_token(text,text)') AS api_token_fn"""
+                  to_regprocedure('zendoc_private.resolve_api_token(text,text)') AS api_token_fn,
+                  to_regprocedure('zendoc_private.bind_actor_assertion(text,bytea)') AS assertion_fn,
+                  (SELECT p.prosrc FROM pg_proc p
+                   WHERE p.oid=to_regprocedure('zendoc_private.current_actor_id()')) AS actor_id_source,
+                  (SELECT p.prosrc FROM pg_proc p
+                   WHERE p.oid=to_regprocedure('zendoc_private.current_actor_role()')) AS actor_role_source,
+                  (SELECT p.prosrc FROM pg_proc p
+                   WHERE p.oid=to_regprocedure('zendoc_private.bind_actor_assertion(text,bytea)')) AS assertion_source,
+                  (SELECT p.prosecdef FROM pg_proc p
+                   WHERE p.oid=to_regprocedure('zendoc_private.bind_actor_assertion(text,bytea)')) AS assertion_security_definer,
+                  (SELECT owner.rolname FROM pg_proc p JOIN pg_roles owner ON owner.oid=p.proowner
+                   WHERE p.oid=to_regprocedure('zendoc_private.bind_actor_assertion(text,bytea)')) AS assertion_owner"""
     ).fetchone()
     missing = [
         str(row["table_name"])
@@ -214,7 +225,14 @@ def postgres_rls_status():
         name for name in ("actor_id_fn", "actor_role_fn", "api_token_fn")
         if not bridge or not bridge[name]
     ]
-    verified = bool(rows) and not missing and not bypasses and not owns_tables and not missing_bridge
+    identity_requirements = _trusted_identity_boundary_requirements(
+        dict(bridge) if bridge else {},
+        runtime_role=str(role["rolname"]) if role else None,
+    )
+    verified = (
+        bool(rows) and not missing and not bypasses and not owns_tables
+        and not missing_bridge and not identity_requirements
+    )
     return {
         "supported": True,
         "enforced": verified,
@@ -224,7 +242,40 @@ def postgres_rls_status():
         "runtime_role_bypasses_rls": bypasses,
         "runtime_role_owns_tables": owns_tables,
         "missing_identity_bridge_functions": missing_bridge,
+        "trusted_identity_boundary": not identity_requirements,
+        "missing_trusted_identity_requirements": identity_requirements,
     }
+
+
+def _trusted_identity_boundary_requirements(bridge: dict, *, runtime_role: str | None) -> list[str]:
+    """Fail closed unless RLS identity comes from a verified private assertion.
+
+    Mutable per-session GUC values are not an actor identity. The installed
+    migration must provide a SECURITY DEFINER HMAC verifier that binds a
+    nonce-bearing assertion to backend PID and transaction ID, while the RLS
+    helpers read the resulting private context. This catalog contract is an
+    additional readiness gate; it does not replace real tenant-isolation tests.
+    """
+    missing = []
+    actor_id_source = str(bridge.get("actor_id_source") or "").lower()
+    actor_role_source = str(bridge.get("actor_role_source") or "").lower()
+    assertion_source = str(bridge.get("assertion_source") or "").lower()
+    if not bridge.get("assertion_fn"):
+        missing.append("signed_assertion_verifier")
+    if not bridge.get("assertion_security_definer"):
+        missing.append("verifier_security_definer")
+    owner = str(bridge.get("assertion_owner") or "")
+    if not owner or (runtime_role and owner == runtime_role):
+        missing.append("verifier_owned_by_separate_role")
+    for name, source in (("actor_id", actor_id_source), ("actor_role", actor_role_source)):
+        if "current_setting(" in source or "zendoc.user_id" in source or "zendoc.role" in source:
+            missing.append(f"{name}_does_not_trust_mutable_guc")
+        if "actor_context" not in source:
+            missing.append(f"{name}_reads_private_actor_context")
+    for marker in ("hmac(", "pg_backend_pid", "txid_current", "nonce", "expires_at"):
+        if marker not in assertion_source:
+            missing.append(f"verifier_checks_{marker.rstrip('(')}")
+    return missing
 
 
 def deployment_identity():

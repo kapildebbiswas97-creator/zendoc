@@ -6,8 +6,16 @@ from flask import Blueprint, abort, flash, g, jsonify, redirect, request, url_fo
 from .agent_alerts import acknowledge_alert, list_alerts, resolve_alert, run_proactive_alert_check
 from .agent_approvals import list_approvals, list_approvals_for_actor, resolve_approval
 from .agent_registry import list_agents
-from .agent_task_engine import create_agent_task, execute_safe_task, get_agent_task, list_agent_tasks, retry_task
+from .agent_task_engine import get_agent_task, list_agent_tasks
+from .execution_service import (
+    cancel_execution_task,
+    create_execution_task,
+    execute_execution_task,
+    retry_execution_task,
+)
 from .capability_registry import get_capability_registry
+from .corporate.engine import CorporateTaskError
+from .corporate.state import CorporateControlError
 from .db import get_db
 from .event_bus import list_events
 from .infrastructure import infrastructure_status
@@ -143,7 +151,7 @@ def api_create_owner_task():
     if not definition:
         return _api_error(ValueError("Unsupported owner task type."))
     try:
-        task = create_agent_task(
+        task = create_execution_task(
             task_type=task_type,
             requested_by=user["id"],
             assigned_agent=definition["assigned_agent"],
@@ -156,7 +164,7 @@ def api_create_owner_task():
         audit("create", "agent_task", str(task["id"]), actor=user)
         get_db().commit()
         return jsonify({"task": task}), 201
-    except (ValueError, LookupError, PermissionError) as exc:
+    except (ValueError, LookupError, PermissionError, CorporateTaskError, CorporateControlError) as exc:
         return _api_error(exc)
 
 
@@ -181,11 +189,13 @@ def api_execute_agent_task(task_id):
     if error:
         return error
     try:
-        task = execute_safe_task(task_id, user, handler_fn=lambda row: _handler_for_task(row, user))
+        task = execute_execution_task(
+            task_id, user, healthcare_handler=lambda row: _handler_for_task(row, user)
+        )
         audit("execute", "agent_task", str(task_id), actor=user)
         get_db().commit()
         return jsonify({"task": task})
-    except (ValueError, LookupError, PermissionError) as exc:
+    except (ValueError, LookupError, PermissionError, CorporateTaskError, CorporateControlError) as exc:
         return _api_error(exc)
 
 
@@ -195,8 +205,27 @@ def api_retry_agent_task(task_id):
     if error:
         return error
     try:
-        task = retry_task(task_id, user)
+        task = retry_execution_task(task_id, user)
         audit("retry", "agent_task", str(task_id), actor=user)
+        get_db().commit()
+        return jsonify({"task": task})
+    except (ValueError, LookupError, PermissionError, CorporateTaskError, CorporateControlError) as exc:
+        return _api_error(exc)
+
+
+@bp.post("/api/v1/agent/tasks/<int:task_id>/cancel")
+def api_cancel_agent_task(task_id):
+    user, error = _api_user()
+    if error:
+        return error
+    data = request.get_json(silent=True) or {}
+    try:
+        task = cancel_execution_task(
+            task_id,
+            user,
+            reason=str(data.get("reason") or "Cancelled by an authorized user."),
+        )
+        audit("cancel", "agent_task", str(task_id), actor=user)
         get_db().commit()
         return jsonify({"task": task})
     except (ValueError, LookupError, PermissionError) as exc:

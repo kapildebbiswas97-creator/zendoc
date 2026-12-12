@@ -165,7 +165,9 @@ def run_objective(objective_id: int):
 @owner_required
 def execute_task(task_id: int):
     try:
-        task = engine.execute_task(task_id, _current_owner())
+        from ..execution_service import execute_corporate_task
+
+        task = execute_corporate_task(task_id, _current_owner())
         _flash_result(
             task.get("status", "unknown"),
             f"Task {task.get('task_uid')}: {task.get('status')}. "
@@ -180,7 +182,9 @@ def execute_task(task_id: int):
 @owner_required
 def cancel_task(task_id: int):
     try:
-        task = engine.cancel_task(_current_owner(), task_id)
+        from ..execution_service import cancel_corporate_task
+
+        task = cancel_corporate_task(task_id, _current_owner())
         _flash_result("ok", f"Task {task.get('task_uid')} cancelled by the founder.")
     except (ValueError, CorporateControlError, CorporateTaskError, PermissionError) as error:
         flash(str(error), "error")

@@ -13,7 +13,7 @@ import json
 from collections import Counter
 from typing import Any
 
-from .agent_task_engine import create_agent_task
+from .execution_service import create_execution_task
 from .continental_coverage import install_continental_coverage
 from .db import get_db
 from .global_source_registry import country_coverage_manifest
@@ -112,7 +112,7 @@ def enqueue_source_research_batch(actor: Any, *, max_countries: int = 12) -> dic
             "notice": "Existing bounded ResearchAgent source-gap batch reused; no duplicate task created.",
         }
 
-    task = create_agent_task(
+    task = create_execution_task(
         task_type="global_source_research",
         requested_by=_owner_id(actor),
         assigned_agent="OperationsAgent",

@@ -28,7 +28,8 @@ from .telehealth import get_doctor_availability, request_consultation
 from .agent_executor import execute_plan
 from .agent_planner import build_plan
 from .agent_registry import list_agents
-from .agent_task_engine import create_agent_task, execute_safe_task, set_task_waiting
+from .agent_task_engine import set_task_waiting
+from .execution_service import create_execution_task, execute_execution_task
 
 def _value(user, key, default=None):
     if user is None:
@@ -197,7 +198,7 @@ def respond_with_core_agent(actor, command_text):
     if plan.authorization_error:
         raise PermissionError(plan.authorization_error)
 
-    task = create_agent_task(
+    task = create_execution_task(
         task_type="core_agent_command",
         requested_by=_user_id(actor),
         assigned_agent=plan.assigned_agent,
@@ -209,7 +210,7 @@ def respond_with_core_agent(actor, command_text):
 
     if plan.intent == "emergency":
         safety = plan.safety
-        task = execute_safe_task(task["id"], actor, handler_fn=lambda _task: safety["guidance"])
+        task = execute_execution_task(task["id"], actor, healthcare_handler=lambda _task: safety["guidance"])
         duration = int((time.perf_counter() - started) * 1000)
         if task.get("status") == "failed":
             try:
@@ -254,7 +255,7 @@ def respond_with_core_agent(actor, command_text):
             execution_holder["result"] = execute_plan(plan, actor)
             return f"{plan.assigned_agent} completed {len(plan.steps)} bounded tool step(s)."
 
-        task = execute_safe_task(task["id"], actor, handler_fn=_run_plan)
+        task = execute_execution_task(task["id"], actor, healthcare_handler=_run_plan)
         if task["status"] == "failed":
             raise ValueError(task.get("result_summary") or "Core Agent plan failed.")
         execution = execution_holder.get("result") or execution

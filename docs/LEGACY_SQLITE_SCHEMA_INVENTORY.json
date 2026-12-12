@@ -2,10 +2,207 @@
   "provenance": "created by current TESTING SQLite create_app startup against a temporary local database",
   "source_branch": "codex/zendoc-unified-platform-20261212",
   "postgres_connected": false,
-  "table_count": 180,
+  "table_count": 183,
+  "startup_table_count": 180,
   "source_declared_table_count": 184,
-  "index_count": 255,
+  "index_count": 257,
   "trigger_count": 0,
+  "foreign_key_count": 331,
+  "tables_with_foreign_keys": 165,
+  "missing_foreign_key_targets": [],
+  "foreign_key_dependency_order": [
+    "users",
+    "api_rate_limit_buckets",
+    "automation_rules",
+    "corporate_agents",
+    "corporate_audit",
+    "corporate_knowledge_documents",
+    "corporate_reports",
+    "diagnostic_catalog",
+    "direct_upload_intents",
+    "evaluation_case_versions",
+    "exercises",
+    "medication_skus",
+    "geography_nodes",
+    "geography_import_regions",
+    "integration_health_checks",
+    "model_candidates",
+    "network_sites",
+    "public_data_refresh_state",
+    "public_healthcare_entities",
+    "schema_migrations",
+    "agent_alerts",
+    "agent_runs",
+    "agent_tasks",
+    "ai_conversations",
+    "ai_interactions",
+    "ambulance_requests",
+    "api_tokens",
+    "audit_logs",
+    "benefit_estimation_records",
+    "beta_invitations",
+    "care_invoices",
+    "care_journeys",
+    "carefin_cases",
+    "communication_permissions",
+    "consent_grants",
+    "conversations",
+    "corporate_objectives",
+    "corporate_permissions",
+    "corporate_system_state",
+    "data_ingestion_batches",
+    "doctor_availability",
+    "duplicate_account_groups",
+    "family_members",
+    "fitness_pose_sessions",
+    "fitness_profiles",
+    "health_cohorts",
+    "health_commerce_clicks",
+    "health_devices",
+    "health_metrics",
+    "health_shop_saved_items",
+    "health_social_blocks",
+    "health_social_follows",
+    "health_social_posts",
+    "health_social_reports",
+    "health_social_stories",
+    "health_timeline_events",
+    "home_health_provider_services",
+    "home_health_requests",
+    "hydration_logs",
+    "identity_verification_cases",
+    "institution_pilots",
+    "insurance_coverage_requests",
+    "integration_probe_runs",
+    "medical_knowledge_documents",
+    "medical_records",
+    "medicine_reminders",
+    "mental_wellness_checkins",
+    "mental_wellness_journal",
+    "model_execution_logs",
+    "notification_deliveries",
+    "notifications",
+    "nutrition_logs",
+    "patient_health_profiles",
+    "pilot_cohort_memberships",
+    "pilot_feedback_reports",
+    "platform_events",
+    "preventive_care_plans",
+    "prior_authorization_requests",
+    "provider_invitations",
+    "provider_organizations",
+    "public_health_campaigns",
+    "request_observations",
+    "saved_locations",
+    "startup_financial_entries",
+    "startup_financial_snapshots",
+    "user_email_verifications",
+    "user_policy_acceptances",
+    "verified_reviews",
+    "video_search_history",
+    "workout_plans",
+    "automation_action_ledger",
+    "corporate_audit_chain",
+    "geography_entity_links",
+    "geography_relationships",
+    "product_analytics_events",
+    "model_evaluation_runs",
+    "agent_actions",
+    "agent_tool_calls",
+    "agent_approvals",
+    "agent_task_attempts",
+    "ai_sdk_requests",
+    "payment_events",
+    "care_actions",
+    "care_journey_events",
+    "carefin_case_events",
+    "carefin_partner_events",
+    "connect_calls",
+    "conversation_participants",
+    "messages",
+    "corporate_tasks",
+    "data_refresh_tasks",
+    "family_access_grants",
+    "family_care_tasks",
+    "fitness_pose_feedback",
+    "health_cohort_members",
+    "device_ingestion_keys",
+    "device_ingestion_receipts",
+    "health_social_comments",
+    "health_social_likes",
+    "health_social_saves",
+    "identity_verification_events",
+    "business_api_clients",
+    "institution_pilot_events",
+    "institution_pilot_milestones",
+    "institution_pilot_usage_snapshots",
+    "medical_knowledge_ingestions",
+    "prescriptions",
+    "report_metadata",
+    "report_results",
+    "organization_benefit_plans",
+    "organization_locations",
+    "organization_memberships",
+    "staff_tasks",
+    "campaign_enrollments",
+    "workout_plan_items",
+    "workout_sessions",
+    "product_feedback",
+    "model_evaluation_results",
+    "care_action_events",
+    "care_outcomes",
+    "referrals",
+    "connect_call_ice",
+    "message_attachments",
+    "message_receipts",
+    "corporate_approvals",
+    "corporate_content_assets",
+    "corporate_messages",
+    "business_api_keys",
+    "transport_partner_assignments",
+    "medical_knowledge_chunks",
+    "fulfilment_plans",
+    "prescription_items",
+    "appointments",
+    "diagnostic_offers",
+    "inventory_observations",
+    "provider_profiles",
+    "staff_profiles",
+    "staff_task_events",
+    "workout_session_items",
+    "referral_events",
+    "business_api_usage",
+    "partner_api_audit_events",
+    "medicine_orders",
+    "fulfilment_plan_items",
+    "appointment_slot_claims",
+    "consultation_requests",
+    "health_access_grants",
+    "home_health_assignments",
+    "hospital_beds",
+    "partner_booking_handoffs",
+    "provider_network_prospects",
+    "provider_onboarding_events",
+    "provider_schedules",
+    "provider_verification_evidence",
+    "public_entity_claims",
+    "workout_set_logs",
+    "order_events",
+    "consultation_messages",
+    "consultation_rooms",
+    "diagnostic_bookings",
+    "health_access_grant_context",
+    "hospital_bed_events",
+    "partner_slot_holds"
+  ],
+  "foreign_key_dependency_cycles": [],
+  "sqlite_ddl_features": {
+    "autoincrement_columns": 160,
+    "check_constraints": 6,
+    "strict_tables": 0,
+    "without_rowid_tables": 0,
+    "datetime_now_expressions": 1
+  },
   "tables": [
     {
       "name": "agent_actions",
@@ -1895,6 +2092,17 @@
       ]
     },
     {
+      "name": "direct_upload_intents",
+      "ddl": "CREATE TABLE direct_upload_intents (\n            id TEXT PRIMARY KEY,\n            owner_id INTEGER NOT NULL,\n            purpose TEXT NOT NULL,\n            pathname TEXT NOT NULL UNIQUE,\n            original_filename TEXT NOT NULL,\n            mime_type TEXT NOT NULL,\n            expected_size_bytes INTEGER NOT NULL,\n            maximum_size_bytes INTEGER NOT NULL,\n            target_id INTEGER,\n            conversation_id INTEGER,\n            status TEXT NOT NULL DEFAULT 'pending',\n            expires_at TEXT NOT NULL,\n            created_at TEXT NOT NULL,\n            completed_at TEXT,\n            processing_lease_until TEXT,\n            cleanup_attempts INTEGER NOT NULL DEFAULT 0,\n            cleanup_next_attempt_at TEXT,\n            cleanup_final_status TEXT,\n            cleanup_lease_until TEXT,\n            cleanup_object_done INTEGER NOT NULL DEFAULT 0,\n            cleanup_lock_done INTEGER NOT NULL DEFAULT 0\n        )",
+      "definition_files": [
+        "zendoc/direct_uploads.py"
+      ],
+      "initializer_functions": [
+        "zendoc/direct_uploads.py::ensure_upload_intent_schema"
+      ],
+      "foreign_keys": []
+    },
+    {
       "name": "doctor_availability",
       "ddl": "CREATE TABLE doctor_availability (\n            doctor_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,\n            status TEXT NOT NULL DEFAULT 'offline',\n            accepts_chat INTEGER NOT NULL DEFAULT 1,\n            accepts_voice INTEGER NOT NULL DEFAULT 0,\n            accepts_video INTEGER NOT NULL DEFAULT 0,\n            patient_message_policy TEXT NOT NULL DEFAULT 'accepted_consultation',\n            allow_voice_requests INTEGER NOT NULL DEFAULT 0,\n            allow_video_requests INTEGER NOT NULL DEFAULT 0,\n            allow_new_consultation_requests INTEGER NOT NULL DEFAULT 1,\n            note TEXT,\n            updated_at TEXT NOT NULL\n        )",
       "definition_files": [
@@ -3185,6 +3393,28 @@
       ],
       "initializer_functions": [],
       "foreign_keys": []
+    },
+    {
+      "name": "integration_probe_runs",
+      "ddl": "CREATE TABLE integration_probe_runs (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            integration_key TEXT NOT NULL,\n            status TEXT NOT NULL,\n            evidence_code TEXT NOT NULL,\n            latency_ms INTEGER NOT NULL DEFAULT 0,\n            detail_json TEXT NOT NULL DEFAULT '{}',\n            checked_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n            checked_at TEXT NOT NULL\n        )",
+      "definition_files": [
+        "zendoc/integration_probes.py"
+      ],
+      "initializer_functions": [
+        "zendoc/integration_probes.py::ensure_integration_probe_schema"
+      ],
+      "foreign_keys": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "users",
+          "from": "checked_by",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "SET NULL",
+          "match": "NONE"
+        }
+      ]
     },
     {
       "name": "inventory_observations",
@@ -4584,6 +4814,17 @@
       ]
     },
     {
+      "name": "public_data_refresh_state",
+      "ddl": "CREATE TABLE public_data_refresh_state (\n            source_id TEXT PRIMARY KEY,\n            next_offset INTEGER NOT NULL DEFAULT 0,\n            upstream_total INTEGER,\n            last_mode TEXT NOT NULL DEFAULT 'preview',\n            cycle_started_at TEXT,\n            last_attempt_at TEXT,\n            last_success_at TEXT,\n            last_error_category TEXT,\n            last_result TEXT\n        )",
+      "definition_files": [
+        "zendoc/public_data_refresh.py"
+      ],
+      "initializer_functions": [
+        "zendoc/public_data_refresh.py::ensure_public_refresh_schema"
+      ],
+      "foreign_keys": []
+    },
+    {
       "name": "public_entity_claims",
       "ddl": "CREATE TABLE public_entity_claims (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            public_entity_id INTEGER NOT NULL REFERENCES public_healthcare_entities(id) ON DELETE CASCADE,\n            provider_profile_id INTEGER NOT NULL REFERENCES provider_profiles(id) ON DELETE CASCADE,\n            claimed_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n            status TEXT NOT NULL DEFAULT 'pending',\n            claimant_note TEXT,\n            review_note TEXT,\n            reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n            reviewed_at TEXT,\n            created_at TEXT NOT NULL,\n            updated_at TEXT NOT NULL,\n            UNIQUE(public_entity_id, provider_profile_id)\n        )",
       "definition_files": [
@@ -5373,7 +5614,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "agent_alerts",
@@ -5383,7 +5626,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "agent_approvals",
@@ -5393,7 +5638,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "agent_runs",
@@ -5403,7 +5650,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "agent_task_attempts",
@@ -5413,7 +5662,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "agent_tasks",
@@ -5423,7 +5674,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "agent_tool_calls",
@@ -5433,7 +5686,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "ai_conversations",
@@ -5443,7 +5698,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "ai_interactions",
@@ -5453,7 +5710,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "ai_sdk_requests",
@@ -5463,7 +5722,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "ambulance_requests",
@@ -5473,7 +5734,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "api_rate_limit_buckets",
@@ -5483,7 +5746,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "api_tokens",
@@ -5493,7 +5758,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "appointment_slot_claims",
@@ -5501,7 +5768,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "appointments",
@@ -5511,7 +5780,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "audit_logs",
@@ -5521,7 +5792,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "automation_action_ledger",
@@ -5531,7 +5804,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "automation_rules",
@@ -5541,7 +5816,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "benefit_estimation_records",
@@ -5551,7 +5828,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "beta_invitations",
@@ -5563,7 +5842,9 @@
         "zendoc/beta_invitation.py::ensure_beta_invitation_schema",
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "business_api_clients",
@@ -5571,7 +5852,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "business_api_keys",
@@ -5579,7 +5862,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "business_api_usage",
@@ -5587,7 +5872,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "campaign_enrollments",
@@ -5597,7 +5884,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "care_action_events",
@@ -5607,7 +5896,9 @@
       "initializer_functions": [
         "zendoc/care_action_ledger.py::ensure_care_action_ledger_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "care_actions",
@@ -5617,7 +5908,9 @@
       "initializer_functions": [
         "zendoc/care_action_ledger.py::ensure_care_action_ledger_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "care_invoices",
@@ -5627,7 +5920,9 @@
       "initializer_functions": [
         "zendoc/payments.py::ensure_payment_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "care_journey_events",
@@ -5635,7 +5930,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "care_journeys",
@@ -5643,7 +5940,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "care_outcomes",
@@ -5653,7 +5952,9 @@
       "initializer_functions": [
         "zendoc/care_action_ledger.py::ensure_care_action_ledger_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "carefin_case_events",
@@ -5663,7 +5964,9 @@
       "initializer_functions": [
         "zendoc/carefin_cases.py::ensure_carefin_case_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "carefin_cases",
@@ -5673,7 +5976,9 @@
       "initializer_functions": [
         "zendoc/carefin_cases.py::ensure_carefin_case_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "carefin_partner_events",
@@ -5683,7 +5988,9 @@
       "initializer_functions": [
         "zendoc/carefin_cases.py::ensure_carefin_case_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "communication_permissions",
@@ -5693,7 +6000,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "connect_call_ice",
@@ -5703,7 +6012,9 @@
       "initializer_functions": [
         "zendoc/call_signaling.py::ensure_call_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "connect_calls",
@@ -5713,7 +6024,9 @@
       "initializer_functions": [
         "zendoc/call_signaling.py::ensure_call_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "consent_grants",
@@ -5723,7 +6036,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "consultation_messages",
@@ -5733,7 +6048,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "consultation_requests",
@@ -5743,7 +6060,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "consultation_rooms",
@@ -5753,7 +6072,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "conversation_participants",
@@ -5763,7 +6084,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "conversations",
@@ -5773,7 +6096,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "corporate_agents",
@@ -5781,7 +6106,9 @@
         "zendoc/corporate/schema.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "corporate_approvals",
@@ -5789,7 +6116,9 @@
         "zendoc/corporate/schema.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "corporate_audit",
@@ -5797,7 +6126,9 @@
         "zendoc/corporate/schema.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "corporate_audit_chain",
@@ -5805,7 +6136,9 @@
         "zendoc/corporate/schema.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "corporate_content_assets",
@@ -5813,7 +6146,9 @@
         "zendoc/corporate/schema.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "corporate_knowledge_documents",
@@ -5821,7 +6156,9 @@
         "zendoc/corporate/schema.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "corporate_messages",
@@ -5829,7 +6166,9 @@
         "zendoc/corporate/schema.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "corporate_objectives",
@@ -5837,7 +6176,9 @@
         "zendoc/corporate/schema.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "corporate_permissions",
@@ -5845,7 +6186,9 @@
         "zendoc/corporate/schema.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "corporate_reports",
@@ -5853,7 +6196,9 @@
         "zendoc/corporate/schema.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "corporate_system_state",
@@ -5861,7 +6206,9 @@
         "zendoc/corporate/schema.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "corporate_tasks",
@@ -5869,7 +6216,9 @@
         "zendoc/corporate/schema.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "data_ingestion_batches",
@@ -5877,7 +6226,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "data_refresh_tasks",
@@ -5885,7 +6236,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "device_ingestion_keys",
@@ -5895,7 +6248,9 @@
       "initializer_functions": [
         "zendoc/device_ingestion.py::ensure_device_ingestion_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "device_ingestion_receipts",
@@ -5905,7 +6260,9 @@
       "initializer_functions": [
         "zendoc/device_ingestion.py::ensure_device_ingestion_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "diagnostic_bookings",
@@ -5915,7 +6272,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "diagnostic_catalog",
@@ -5925,7 +6284,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "diagnostic_offers",
@@ -5935,7 +6296,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "direct_upload_intents",
@@ -5945,7 +6308,9 @@
       "initializer_functions": [
         "zendoc/direct_uploads.py::ensure_upload_intent_schema"
       ],
-      "created_during_startup": false
+      "created_during_startup": false,
+      "captured_by_lazy_initializer": true,
+      "captured": true
     },
     {
       "name": "doctor_availability",
@@ -5955,7 +6320,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "duplicate_account_groups",
@@ -5965,7 +6332,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "evaluation_case_versions",
@@ -5975,7 +6344,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "exercises",
@@ -5985,7 +6356,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "family_access_grants",
@@ -5995,7 +6368,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "family_care_tasks",
@@ -6005,7 +6380,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "family_members",
@@ -6015,7 +6392,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "fitness_pose_feedback",
@@ -6025,7 +6404,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "fitness_pose_sessions",
@@ -6035,7 +6416,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "fitness_profiles",
@@ -6045,7 +6428,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "fulfilment_plan_items",
@@ -6055,7 +6440,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "fulfilment_plans",
@@ -6065,7 +6452,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "geography_entity_links",
@@ -6073,7 +6462,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "geography_import_regions",
@@ -6081,7 +6472,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "geography_nodes",
@@ -6089,7 +6482,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "geography_relationships",
@@ -6097,7 +6492,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "health_access_grant_context",
@@ -6107,7 +6504,9 @@
       "initializer_functions": [
         "zendoc/health_access.py::ensure_consent_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "health_access_grants",
@@ -6117,7 +6516,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "health_cohort_members",
@@ -6127,7 +6528,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "health_cohorts",
@@ -6137,7 +6540,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "health_commerce_clicks",
@@ -6147,7 +6552,9 @@
       "initializer_functions": [
         "zendoc/health_shop.py::ensure_health_shop_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "health_devices",
@@ -6157,7 +6564,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "health_metrics",
@@ -6167,7 +6576,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "health_shop_saved_items",
@@ -6177,7 +6588,9 @@
       "initializer_functions": [
         "zendoc/health_shop.py::ensure_health_shop_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "health_social_blocks",
@@ -6187,7 +6600,9 @@
       "initializer_functions": [
         "zendoc/health_social.py::ensure_health_social_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "health_social_comments",
@@ -6197,7 +6612,9 @@
       "initializer_functions": [
         "zendoc/health_social.py::ensure_health_social_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "health_social_follows",
@@ -6207,7 +6624,9 @@
       "initializer_functions": [
         "zendoc/health_social.py::ensure_health_social_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "health_social_likes",
@@ -6217,7 +6636,9 @@
       "initializer_functions": [
         "zendoc/health_social.py::ensure_health_social_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "health_social_posts",
@@ -6227,7 +6648,9 @@
       "initializer_functions": [
         "zendoc/health_social.py::ensure_health_social_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "health_social_reports",
@@ -6237,7 +6660,9 @@
       "initializer_functions": [
         "zendoc/health_social.py::ensure_health_social_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "health_social_saves",
@@ -6247,7 +6672,9 @@
       "initializer_functions": [
         "zendoc/health_social.py::ensure_health_social_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "health_social_stories",
@@ -6257,7 +6684,9 @@
       "initializer_functions": [
         "zendoc/health_social.py::ensure_health_social_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "health_timeline_events",
@@ -6267,7 +6696,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "home_health_assignments",
@@ -6277,7 +6708,9 @@
       "initializer_functions": [
         "zendoc/operational_fulfilment.py::ensure_operational_fulfilment_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "home_health_provider_services",
@@ -6287,7 +6720,9 @@
       "initializer_functions": [
         "zendoc/operational_fulfilment.py::ensure_operational_fulfilment_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "home_health_requests",
@@ -6297,7 +6732,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "hospital_bed_events",
@@ -6307,7 +6744,9 @@
       "initializer_functions": [
         "zendoc/hospital_bed_board.py::ensure_hospital_bed_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "hospital_beds",
@@ -6317,7 +6756,9 @@
       "initializer_functions": [
         "zendoc/hospital_bed_board.py::ensure_hospital_bed_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "hydration_logs",
@@ -6327,7 +6768,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "identity_verification_cases",
@@ -6337,7 +6780,9 @@
       "initializer_functions": [
         "zendoc/identity_verification.py::ensure_identity_verification_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "identity_verification_events",
@@ -6347,7 +6792,9 @@
       "initializer_functions": [
         "zendoc/identity_verification.py::ensure_identity_verification_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "institution_pilot_events",
@@ -6355,7 +6802,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "institution_pilot_milestones",
@@ -6363,7 +6812,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "institution_pilot_usage_snapshots",
@@ -6371,7 +6822,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "institution_pilots",
@@ -6379,7 +6832,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "insurance_coverage_requests",
@@ -6389,7 +6844,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "integration_health_checks",
@@ -6397,7 +6854,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "integration_probe_runs",
@@ -6407,7 +6866,9 @@
       "initializer_functions": [
         "zendoc/integration_probes.py::ensure_integration_probe_schema"
       ],
-      "created_during_startup": false
+      "created_during_startup": false,
+      "captured_by_lazy_initializer": true,
+      "captured": true
     },
     {
       "name": "inventory_observations",
@@ -6417,7 +6878,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "medical_knowledge_chunks",
@@ -6427,7 +6890,9 @@
       "initializer_functions": [
         "zendoc/medical_rag_ingestion.py::ensure_medical_rag_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "medical_knowledge_documents",
@@ -6437,7 +6902,9 @@
       "initializer_functions": [
         "zendoc/medical_knowledge_documents.py::ensure_medical_knowledge_document_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "medical_knowledge_embeddings",
@@ -6447,7 +6914,9 @@
       "initializer_functions": [
         "zendoc/medical_hybrid_retrieval.py::ensure_pgvector_schema"
       ],
-      "created_during_startup": false
+      "created_during_startup": false,
+      "captured_by_lazy_initializer": false,
+      "captured": false
     },
     {
       "name": "medical_knowledge_ingestions",
@@ -6457,7 +6926,9 @@
       "initializer_functions": [
         "zendoc/medical_rag_ingestion.py::ensure_medical_rag_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "medical_records",
@@ -6467,7 +6938,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "medication_skus",
@@ -6477,7 +6950,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "medicine_orders",
@@ -6487,7 +6962,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "medicine_reminders",
@@ -6497,7 +6974,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "mental_wellness_checkins",
@@ -6507,7 +6986,9 @@
       "initializer_functions": [
         "zendoc/mental_wellness.py::ensure_mental_wellness_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "mental_wellness_journal",
@@ -6517,7 +6998,9 @@
       "initializer_functions": [
         "zendoc/mental_wellness.py::ensure_mental_wellness_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "message_attachments",
@@ -6527,7 +7010,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "message_receipts",
@@ -6537,7 +7022,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "messages",
@@ -6547,7 +7034,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "model_candidates",
@@ -6557,7 +7046,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "model_evaluation_results",
@@ -6567,7 +7058,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "model_evaluation_runs",
@@ -6577,7 +7070,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "model_execution_logs",
@@ -6587,7 +7082,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "network_sites",
@@ -6597,7 +7094,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "notification_deliveries",
@@ -6607,7 +7106,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "notifications",
@@ -6617,7 +7118,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "nutrition_logs",
@@ -6627,7 +7130,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "order_events",
@@ -6637,7 +7142,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "organization_benefit_plans",
@@ -6647,7 +7154,9 @@
       "initializer_functions": [
         "zendoc/organization_health_service.py::ensure_organization_health_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "organization_locations",
@@ -6655,7 +7164,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "organization_memberships",
@@ -6663,7 +7174,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "partner_api_audit_events",
@@ -6671,7 +7184,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "partner_booking_handoffs",
@@ -6679,7 +7194,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "partner_slot_holds",
@@ -6687,7 +7204,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "patient_health_profiles",
@@ -6697,7 +7216,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "payment_events",
@@ -6707,7 +7228,9 @@
       "initializer_functions": [
         "zendoc/payments.py::ensure_payment_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "pilot_cohort_memberships",
@@ -6717,7 +7240,9 @@
       "initializer_functions": [
         "zendoc/pilot_operations.py::ensure_pilot_operations_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "pilot_feedback_reports",
@@ -6727,7 +7252,9 @@
       "initializer_functions": [
         "zendoc/pilot_operations.py::ensure_pilot_operations_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "platform_events",
@@ -6737,7 +7264,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "prescription_items",
@@ -6747,7 +7276,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "prescriptions",
@@ -6757,7 +7288,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "preventive_care_plans",
@@ -6767,7 +7300,9 @@
       "initializer_functions": [
         "zendoc/preventive_care.py::ensure_preventive_care_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "prior_authorization_requests",
@@ -6777,7 +7312,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "product_analytics_events",
@@ -6785,7 +7322,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "product_feedback",
@@ -6793,7 +7332,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "provider_invitations",
@@ -6803,7 +7344,9 @@
       "initializer_functions": [
         "zendoc/provider_invitation.py::ensure_provider_invitation_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "provider_network_prospects",
@@ -6811,7 +7354,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "provider_onboarding_events",
@@ -6819,7 +7364,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "provider_organizations",
@@ -6827,7 +7374,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "provider_profiles",
@@ -6837,7 +7386,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "provider_schedules",
@@ -6847,7 +7398,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "provider_verification_evidence",
@@ -6855,7 +7408,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "public_data_refresh_state",
@@ -6865,7 +7420,9 @@
       "initializer_functions": [
         "zendoc/public_data_refresh.py::ensure_public_refresh_schema"
       ],
-      "created_during_startup": false
+      "created_during_startup": false,
+      "captured_by_lazy_initializer": true,
+      "captured": true
     },
     {
       "name": "public_entity_claims",
@@ -6873,7 +7430,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "public_health_campaigns",
@@ -6883,7 +7442,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "public_healthcare_entities",
@@ -6891,7 +7452,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "referral_events",
@@ -6901,7 +7464,9 @@
       "initializer_functions": [
         "zendoc/referral_service.py::ensure_referral_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "referrals",
@@ -6911,7 +7476,9 @@
       "initializer_functions": [
         "zendoc/referral_service.py::ensure_referral_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "report_metadata",
@@ -6921,7 +7488,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "report_results",
@@ -6931,7 +7500,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "request_observations",
@@ -6939,7 +7510,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "saved_locations",
@@ -6949,7 +7522,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "schema_migrations",
@@ -6959,7 +7534,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "staff_profiles",
@@ -6969,7 +7546,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "staff_task_events",
@@ -6979,7 +7558,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "staff_tasks",
@@ -6989,7 +7570,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "startup_financial_entries",
@@ -6997,7 +7580,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "startup_financial_snapshots",
@@ -7005,7 +7590,9 @@
         "zendoc/db.py"
       ],
       "initializer_functions": [],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "transport_partner_assignments",
@@ -7015,7 +7602,9 @@
       "initializer_functions": [
         "zendoc/transport_partner.py::ensure_transport_partner_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "user_email_verifications",
@@ -7025,7 +7614,9 @@
       "initializer_functions": [
         "zendoc/email_verification.py::ensure_email_verification_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "user_policy_acceptances",
@@ -7035,7 +7626,9 @@
       "initializer_functions": [
         "zendoc/policy_acceptance.py::ensure_policy_acceptance_schema"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "users",
@@ -7045,7 +7638,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "verified_reviews",
@@ -7055,7 +7650,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "video_search_history",
@@ -7065,7 +7662,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "workout_plan_items",
@@ -7075,7 +7674,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "workout_plans",
@@ -7085,7 +7686,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "workout_session_items",
@@ -7095,7 +7698,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "workout_sessions",
@@ -7105,7 +7710,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     },
     {
       "name": "workout_set_logs",
@@ -7115,7 +7722,9 @@
       "initializer_functions": [
         "zendoc/db.py::init_db"
       ],
-      "created_during_startup": true
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
     }
   ],
   "source_declared_but_not_created_at_startup": [
@@ -7123,6 +7732,9 @@
     "integration_probe_runs",
     "medical_knowledge_embeddings",
     "public_data_refresh_state"
+  ],
+  "source_declared_not_captured": [
+    "medical_knowledge_embeddings"
   ],
   "startup_initializer_functions": [
     "ensure_call_schema",
@@ -7151,6 +7763,17 @@
     "ensure_transport_partner_schema",
     "init_db"
   ],
+  "captured_lazy_initializer_functions": [
+    "zendoc.direct_uploads.ensure_upload_intent_schema",
+    "zendoc.integration_probes.ensure_integration_probe_schema",
+    "zendoc.public_data_refresh.ensure_public_refresh_schema"
+  ],
+  "postgres_only_or_extension_gated_tables": {
+    "medical_knowledge_embeddings": {
+      "definition": "zendoc/medical_hybrid_retrieval.py::ensure_pgvector_schema",
+      "reason_not_captured": "Requires PostgreSQL with the vector extension; the offline capture intentionally never connects to PostgreSQL."
+    }
+  },
   "indexes": [
     {
       "name": "idx_agent_actions_run",
@@ -7603,6 +8226,11 @@
       "sql": "CREATE INDEX idx_diagnostic_offers_org ON diagnostic_offers(organization_id)"
     },
     {
+      "name": "idx_direct_upload_owner_status",
+      "tbl_name": "direct_upload_intents",
+      "sql": "CREATE INDEX idx_direct_upload_owner_status ON direct_upload_intents(owner_id,status,expires_at)"
+    },
+    {
       "name": "idx_duplicate_account_groups_email",
       "tbl_name": "duplicate_account_groups",
       "sql": "CREATE UNIQUE INDEX idx_duplicate_account_groups_email ON duplicate_account_groups(email_normalized)"
@@ -7856,6 +8484,11 @@
       "name": "idx_integration_health_key",
       "tbl_name": "integration_health_checks",
       "sql": "CREATE INDEX idx_integration_health_key\n            ON integration_health_checks(integration_key, checked_at)"
+    },
+    {
+      "name": "idx_integration_probe_key_time",
+      "tbl_name": "integration_probe_runs",
+      "sql": "CREATE INDEX idx_integration_probe_key_time\n            ON integration_probe_runs(integration_key, checked_at, id)"
     },
     {
       "name": "idx_inventory_observations_org",
@@ -8430,7 +9063,7 @@
   ],
   "triggers": [],
   "limitations": [
-    "This records the schema created by startup initializers; it does not include tables created only by later user workflows unless startup creates them.",
+    "This records startup schemas plus the explicitly listed safe lazy SQLite initializers; arbitrary workflow-dependent DDL may require further static review.",
     "SQLite DDL is preserved verbatim as source evidence and is not a PostgreSQL migration.",
     "definition_files are source matches and can be multiple when compatibility migrations repeat CREATE statements.",
     "Production PostgreSQL catalog inventory remains required before any live schema migration or RLS rollout."

@@ -848,8 +848,9 @@ def plan_objective(objective_id: int, actor) -> dict:
         )
         corporate_task = row("SELECT id FROM corporate_tasks WHERE task_uid=?", (task_uid,))
         if corporate_task:
-            from ..agent_task_engine import create_agent_task
-            shared = create_agent_task(
+            from ..execution_service import create_execution_task
+            shared = create_execution_task(
+                domain="corporate",
                 task_type=f"corporate:{tool.key}",
                 requested_by=int(human_id(actor)),
                 assigned_agent=f"Corporate/{item['agent']}",
