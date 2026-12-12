@@ -25,9 +25,10 @@ def current_user():
         return None
     db = get_db()
     if getattr(db, "dialect", "sqlite") == "postgresql":
-        # The id originates in Flask's signed session cookie. PostgreSQL stores
-        # it transaction-locally; the role is refreshed from the database row.
-        db.set_request_identity(user_id)
+        # Both claims originate in the signed Flask session. When assertion
+        # binding is enabled, PostgreSQL checks this role against the active
+        # users row before accepting the identity.
+        db.set_request_identity(user_id, session.get("role"))
     user = db.execute("SELECT * FROM users WHERE id = ? AND active = 1", (user_id,)).fetchone()
     if getattr(db, "dialect", "sqlite") == "postgresql":
         if user:

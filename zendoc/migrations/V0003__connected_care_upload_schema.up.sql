@@ -1,4 +1,5 @@
--- Additive prerequisites for connected-care diagnostic provenance and direct uploads.
+-- Schema-only on an empty reviewed bootstrap; an existing table/column is a
+-- catalog mismatch and must be inventoried instead of accepted silently.
 DO $block$
 BEGIN
     IF to_regclass('public.diagnostic_bookings') IS NULL THEN
@@ -8,10 +9,10 @@ END
 $block$;
 
 ALTER TABLE public.diagnostic_bookings
-    ADD COLUMN IF NOT EXISTS appointment_id bigint,
-    ADD COLUMN IF NOT EXISTS consultation_id bigint;
+    ADD COLUMN appointment_id bigint REFERENCES public.appointments(id) ON DELETE SET NULL,
+    ADD COLUMN consultation_id bigint REFERENCES public.consultation_requests(id) ON DELETE SET NULL;
 
-CREATE TABLE IF NOT EXISTS public.direct_upload_intents (
+CREATE TABLE public.direct_upload_intents (
     id text PRIMARY KEY,
     owner_id bigint NOT NULL,
     purpose text NOT NULL,
@@ -34,5 +35,5 @@ CREATE TABLE IF NOT EXISTS public.direct_upload_intents (
     cleanup_object_done integer NOT NULL DEFAULT 0,
     cleanup_lock_done integer NOT NULL DEFAULT 0
 );
-CREATE INDEX IF NOT EXISTS idx_direct_upload_owner_status
+CREATE INDEX idx_direct_upload_owner_status
     ON public.direct_upload_intents(owner_id,status,expires_at);

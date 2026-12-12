@@ -44,6 +44,9 @@ def get_db():
                     lock_timeout_ms=current_app.config.get("DATABASE_LOCK_TIMEOUT_MS", 5000),
                     idle_transaction_timeout_ms=current_app.config.get("DATABASE_IDLE_TRANSACTION_TIMEOUT_MS", 10000),
                     pool_timeout=current_app.config.get("DATABASE_POOL_TIMEOUT", 3),
+                    actor_context_enabled=(
+                        True if current_app.config.get("POSTGRES_RLS_ENFORCED") else None
+                    ),
                 )
             else:
                 g.db = sqlite3.connect(current_app.config["DATABASE"], timeout=15)
@@ -619,6 +622,7 @@ def init_db():
             state TEXT NOT NULL DEFAULT 'PENDING',
             attempt_count INTEGER NOT NULL DEFAULT 0,
             max_attempts INTEGER NOT NULL DEFAULT 3,
+            timeout_seconds INTEGER NOT NULL DEFAULT 30,
             error TEXT,
             operator_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
             approved_at TEXT,
@@ -859,6 +863,7 @@ def init_db():
             duration_ms INTEGER,
             started_at TEXT,
             completed_at TEXT,
+            cancellation_requested_at TEXT,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
         );
@@ -875,6 +880,49 @@ def init_db():
             created_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_agent_task_attempts_task ON agent_task_attempts(task_id);
+
+        CREATE TABLE IF NOT EXISTS agent_task_dependencies (
+            task_id INTEGER NOT NULL REFERENCES agent_tasks(id) ON DELETE CASCADE,
+            depends_on_task_id INTEGER NOT NULL REFERENCES agent_tasks(id) ON DELETE CASCADE,
+            required_status TEXT NOT NULL DEFAULT 'completed',
+            created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (task_id, depends_on_task_id),
+            CHECK (task_id <> depends_on_task_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_agent_task_dependencies_parent
+            ON agent_task_dependencies(depends_on_task_id, task_id);
+
+        CREATE TABLE IF NOT EXISTS agent_task_evidence (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            task_id INTEGER NOT NULL REFERENCES agent_tasks(id) ON DELETE CASCADE,
+            evidence_type TEXT NOT NULL,
+            source TEXT NOT NULL,
+            source_reference TEXT,
+            content_sha256 TEXT,
+            summary TEXT NOT NULL DEFAULT '',
+            source_verified INTEGER NOT NULL DEFAULT 0 CHECK (source_verified IN (0, 1)),
+            verified_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            verified_at TEXT,
+            idempotency_key TEXT UNIQUE,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_agent_task_evidence_task
+            ON agent_task_evidence(task_id, created_at);
+
+        CREATE TABLE IF NOT EXISTS agent_task_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            task_id INTEGER NOT NULL REFERENCES agent_tasks(id) ON DELETE CASCADE,
+            evidence_id INTEGER REFERENCES agent_task_evidence(id) ON DELETE SET NULL,
+            event_type TEXT NOT NULL,
+            from_status TEXT,
+            to_status TEXT,
+            actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            details_json TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_agent_task_events_task
+            ON agent_task_events(task_id, id);
 
         CREATE TABLE IF NOT EXISTS agent_approvals (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1962,6 +2010,8 @@ def migrate_schema(db):
         },
         "agent_tasks": {
             "duration_ms": "INTEGER",
+            "timeout_seconds": "INTEGER NOT NULL DEFAULT 30",
+            "cancellation_requested_at": "TEXT",
         },
         "agent_task_attempts": {
             "duration_ms": "INTEGER",

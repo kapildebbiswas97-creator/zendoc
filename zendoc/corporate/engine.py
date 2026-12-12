@@ -866,6 +866,24 @@ def plan_objective(objective_id: int, actor) -> dict:
                 "UPDATE corporate_tasks SET agent_task_id=? WHERE id=?",
                 (int(shared["id"]), int(corporate_task["id"])),
             )
+            from ..execution_journal import add_task_dependency
+            for dependency_uid in dependencies:
+                parent = get_db().execute(
+                    "SELECT agent_task_id FROM corporate_tasks WHERE task_uid=?",
+                    (dependency_uid,),
+                ).fetchone()
+                if parent and parent["agent_task_id"]:
+                    add_task_dependency(
+                        int(shared["id"]), int(parent["agent_task_id"]), actor=actor,
+                        _defer_commit=True,
+                    )
+            if dependencies:
+                from ..agent_task_engine import sync_linked_task
+                sync_linked_task(
+                    int(shared["id"]),
+                    "waiting_dependency",
+                    "Waiting for prerequisite Corporate task(s): " + ", ".join(dependencies[:8]),
+                )
         planned_uids[index] = task_uid
         created.append(
             {
@@ -982,17 +1000,23 @@ def _update_task(task_id: int, **fields) -> None:
     assignments.append("updated_at=?")
     params.append(utc_now())
     params.append(int(task_id))
-    get_db().execute(
-        f"UPDATE corporate_tasks SET {', '.join(assignments)} WHERE id=?",
+    where = "WHERE id=?"
+    if "expected_status" in fields:
+        where += " AND status=?"
+        params.append(fields["expected_status"])
+    updated = get_db().execute(
+        f"UPDATE corporate_tasks SET {', '.join(assignments)} {where}",
         tuple(params),
     )
+    if "expected_status" in fields and int(updated.rowcount or 0) != 1:
+        raise CorporateTaskError("The task state changed before cancellation could be recorded.")
     current = row("SELECT agent_task_id,status,output_summary,error_detail FROM corporate_tasks WHERE id=?", (int(task_id),))
     if current and current.get("agent_task_id"):
         status_map = {
             "queued": "queued", "running": "running", "succeeded": "completed",
             "failed": "failed", "cancelled": "cancelled", "rejected": "cancelled",
             "expired": "cancelled", "blocked_approval": "waiting_approval",
-            "blocked_permission": "waiting_human", "blocked_dependency": "waiting_human",
+            "blocked_permission": "waiting_human", "blocked_dependency": "waiting_dependency",
             "blocked_agent_paused": "waiting_human", "awaiting_human_execution": "waiting_human",
             "blocked_human_only": "waiting_human",
         }
@@ -2047,6 +2071,11 @@ def cancel_task(actor, task_id: int) -> dict:
         raise ValueError("Corporate task not found.")
     if task["status"] in {"succeeded", "awaiting_human_execution"}:
         raise CorporateTaskError("Completed or human-execution tasks cannot be cancelled.")
+    if task["status"] == "running":
+        raise CorporateTaskError(
+            "This task is already running. Its execution may have produced effects; "
+            "ZENDOC cannot claim it was stopped or cancelled."
+        )
     pending_approvals = rows(
         "SELECT id,agent_approval_id FROM corporate_approvals WHERE task_id=? AND status='pending'",
         (int(task_id),),
@@ -2079,6 +2108,7 @@ def cancel_task(actor, task_id: int) -> dict:
         int(task_id),
         status="cancelled",
         output_summary="Cancelled by the human founder. No execution result is claimed.",
+        expected_status=str(task["status"]),
     )
     actor_type, actor_key, _ = human_actor(actor)
     audit(

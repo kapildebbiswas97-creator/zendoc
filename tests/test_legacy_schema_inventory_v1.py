@@ -11,11 +11,11 @@ def test_captured_schema_inventory_accounts_for_static_tables_and_fk_edges():
 
     captured = {table["name"] for table in inventory["tables"]}
     declared = {table["name"] for table in inventory["source_declared_tables"]}
-    assert inventory["table_count"] == 183
-    assert inventory["startup_table_count"] == 180
-    assert inventory["source_declared_table_count"] == 184
-    assert len(captured) == 183
-    assert len(declared) == 184
+    assert inventory["table_count"] == 186
+    assert inventory["startup_table_count"] == 183
+    assert inventory["source_declared_table_count"] == 187
+    assert len(captured) == 186
+    assert len(declared) == 187
     assert declared - captured == {"medical_knowledge_embeddings"}
     assert inventory["missing_foreign_key_targets"] == []
     assert inventory["foreign_key_dependency_cycles"] == []

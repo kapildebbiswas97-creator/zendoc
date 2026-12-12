@@ -85,7 +85,7 @@ def test_shared_service_dispatches_linked_corporate_task_through_governed_engine
         assert called == {"task_id": int(linked["id"]), "actor_id": int(owner["id"])}
 
 
-def test_shared_service_does_not_cancel_running_healthcare_task(app):
+def test_shared_service_records_running_cancellation_as_unconfirmed_request(app):
     with app.app_context():
         owner = _actors()
         task = create_execution_task(
@@ -98,8 +98,37 @@ def test_shared_service_does_not_cancel_running_healthcare_task(app):
             "UPDATE agent_tasks SET status='running' WHERE id=?", (int(task["id"]),)
         )
         get_db().commit()
-        with pytest.raises(ValueError, match="Only queued or waiting"):
-            cancel_execution_task(int(task["id"]), owner)
+        result = cancel_execution_task(int(task["id"]), owner)
+        assert result["status"] == "cancellation_requested"
+        assert result["cancellation_confirmed"] is False
+
+
+def test_running_cancellation_does_not_claim_handler_was_stopped(app):
+    with app.app_context():
+        owner = _actors()
+        task = create_execution_task(
+            task_type="cancellation_race_healthcare_task",
+            requested_by=owner["id"],
+            assigned_agent="OperationsAgent",
+            actor=owner,
+        )
+
+        def handler(current):
+            response = cancel_execution_task(int(current["id"]), owner)
+            assert response["status"] == "cancellation_requested"
+            return "Handler completed after the request."
+
+        result = execute_execution_task(int(task["id"]), owner, healthcare_handler=handler)
+        assert result["status"] == "completed"
+        assert "does not claim that cancellation stopped it" in result["result_summary"]
+        events = get_db().execute(
+            "SELECT event_type,to_status FROM agent_task_events WHERE task_id=? ORDER BY id",
+            (int(task["id"]),),
+        ).fetchall()
+        transitions = [row for row in events if row["to_status"] is not None]
+        assert [row["to_status"] for row in transitions] == ["queued", "running", "cancellation_requested", "completed"]
+        assert transitions[-1]["event_type"] == "execution.completed_after_cancellation_request"
+        assert events[-1]["event_type"] == "execution.attempt_recorded"
 
 
 def test_shared_service_cancels_an_authorized_queued_healthcare_task(app):

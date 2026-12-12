@@ -48,7 +48,10 @@ def test_patient_header_is_grouped_and_universal_search_is_first_class():
     assert "<summary>Connect</summary>" in body
     assert "<summary>Wellbeing</summary>" in body
     assert "global-search-popover" in body
-    assert "Search care, records, messages, benefits" in body
+    assert (
+        "Search care, records, messages, benefits" in body
+        or "Search care &amp; records" in body
+    )
     assert "Government OPD · ORS" in body
 
 

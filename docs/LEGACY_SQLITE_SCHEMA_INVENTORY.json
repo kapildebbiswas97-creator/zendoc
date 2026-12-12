@@ -2,13 +2,13 @@
   "provenance": "created by current TESTING SQLite create_app startup against a temporary local database",
   "source_branch": "codex/zendoc-unified-platform-20261212",
   "postgres_connected": false,
-  "table_count": 183,
-  "startup_table_count": 180,
-  "source_declared_table_count": 184,
-  "index_count": 257,
+  "table_count": 186,
+  "startup_table_count": 183,
+  "source_declared_table_count": 187,
+  "index_count": 260,
   "trigger_count": 0,
-  "foreign_key_count": 331,
-  "tables_with_foreign_keys": 165,
+  "foreign_key_count": 339,
+  "tables_with_foreign_keys": 168,
   "missing_foreign_key_targets": [],
   "foreign_key_dependency_order": [
     "users",
@@ -111,6 +111,8 @@
     "agent_tool_calls",
     "agent_approvals",
     "agent_task_attempts",
+    "agent_task_dependencies",
+    "agent_task_evidence",
     "ai_sdk_requests",
     "payment_events",
     "care_actions",
@@ -149,6 +151,7 @@
     "workout_sessions",
     "product_feedback",
     "model_evaluation_results",
+    "agent_task_events",
     "care_action_events",
     "care_outcomes",
     "referrals",
@@ -197,8 +200,8 @@
   ],
   "foreign_key_dependency_cycles": [],
   "sqlite_ddl_features": {
-    "autoincrement_columns": 160,
-    "check_constraints": 6,
+    "autoincrement_columns": 162,
+    "check_constraints": 8,
     "strict_tables": 0,
     "without_rowid_tables": 0,
     "datetime_now_expressions": 1
@@ -843,8 +846,312 @@
       ]
     },
     {
+      "name": "agent_task_dependencies",
+      "ddl": "CREATE TABLE agent_task_dependencies (\n            task_id INTEGER NOT NULL REFERENCES agent_tasks(id) ON DELETE CASCADE,\n            depends_on_task_id INTEGER NOT NULL REFERENCES agent_tasks(id) ON DELETE CASCADE,\n            required_status TEXT NOT NULL DEFAULT 'completed',\n            created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n            created_at TEXT NOT NULL,\n            PRIMARY KEY (task_id, depends_on_task_id),\n            CHECK (task_id <> depends_on_task_id)\n        )",
+      "definition_files": [
+        "zendoc/db.py"
+      ],
+      "initializer_functions": [
+        "zendoc/db.py::init_db"
+      ],
+      "columns": [
+        {
+          "name": "task_id",
+          "type": "INTEGER",
+          "not_null": true,
+          "default": null,
+          "primary_key_position": 1
+        },
+        {
+          "name": "depends_on_task_id",
+          "type": "INTEGER",
+          "not_null": true,
+          "default": null,
+          "primary_key_position": 2
+        },
+        {
+          "name": "required_status",
+          "type": "TEXT",
+          "not_null": true,
+          "default": "'completed'",
+          "primary_key_position": 0
+        },
+        {
+          "name": "created_by",
+          "type": "INTEGER",
+          "not_null": false,
+          "default": null,
+          "primary_key_position": 0
+        },
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "not_null": true,
+          "default": null,
+          "primary_key_position": 0
+        }
+      ],
+      "foreign_keys": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "users",
+          "from": "created_by",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "SET NULL",
+          "match": "NONE"
+        },
+        {
+          "id": 1,
+          "seq": 0,
+          "table": "agent_tasks",
+          "from": "depends_on_task_id",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        },
+        {
+          "id": 2,
+          "seq": 0,
+          "table": "agent_tasks",
+          "from": "task_id",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "agent_task_events",
+      "ddl": "CREATE TABLE agent_task_events (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            task_id INTEGER NOT NULL REFERENCES agent_tasks(id) ON DELETE CASCADE,\n            evidence_id INTEGER REFERENCES agent_task_evidence(id) ON DELETE SET NULL,\n            event_type TEXT NOT NULL,\n            from_status TEXT,\n            to_status TEXT,\n            actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,\n            details_json TEXT NOT NULL DEFAULT '{}',\n            created_at TEXT NOT NULL\n        )",
+      "definition_files": [
+        "zendoc/db.py"
+      ],
+      "initializer_functions": [
+        "zendoc/db.py::init_db"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "not_null": false,
+          "default": null,
+          "primary_key_position": 1
+        },
+        {
+          "name": "task_id",
+          "type": "INTEGER",
+          "not_null": true,
+          "default": null,
+          "primary_key_position": 0
+        },
+        {
+          "name": "evidence_id",
+          "type": "INTEGER",
+          "not_null": false,
+          "default": null,
+          "primary_key_position": 0
+        },
+        {
+          "name": "event_type",
+          "type": "TEXT",
+          "not_null": true,
+          "default": null,
+          "primary_key_position": 0
+        },
+        {
+          "name": "from_status",
+          "type": "TEXT",
+          "not_null": false,
+          "default": null,
+          "primary_key_position": 0
+        },
+        {
+          "name": "to_status",
+          "type": "TEXT",
+          "not_null": false,
+          "default": null,
+          "primary_key_position": 0
+        },
+        {
+          "name": "actor_id",
+          "type": "INTEGER",
+          "not_null": false,
+          "default": null,
+          "primary_key_position": 0
+        },
+        {
+          "name": "details_json",
+          "type": "TEXT",
+          "not_null": true,
+          "default": "'{}'",
+          "primary_key_position": 0
+        },
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "not_null": true,
+          "default": null,
+          "primary_key_position": 0
+        }
+      ],
+      "foreign_keys": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "users",
+          "from": "actor_id",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "SET NULL",
+          "match": "NONE"
+        },
+        {
+          "id": 1,
+          "seq": 0,
+          "table": "agent_task_evidence",
+          "from": "evidence_id",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "SET NULL",
+          "match": "NONE"
+        },
+        {
+          "id": 2,
+          "seq": 0,
+          "table": "agent_tasks",
+          "from": "task_id",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "agent_task_evidence",
+      "ddl": "CREATE TABLE agent_task_evidence (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            task_id INTEGER NOT NULL REFERENCES agent_tasks(id) ON DELETE CASCADE,\n            evidence_type TEXT NOT NULL,\n            source TEXT NOT NULL,\n            source_reference TEXT,\n            content_sha256 TEXT,\n            summary TEXT NOT NULL DEFAULT '',\n            source_verified INTEGER NOT NULL DEFAULT 0 CHECK (source_verified IN (0, 1)),\n            verified_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n            verified_at TEXT,\n            idempotency_key TEXT UNIQUE,\n            created_at TEXT NOT NULL\n        )",
+      "definition_files": [
+        "zendoc/db.py"
+      ],
+      "initializer_functions": [
+        "zendoc/db.py::init_db"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "not_null": false,
+          "default": null,
+          "primary_key_position": 1
+        },
+        {
+          "name": "task_id",
+          "type": "INTEGER",
+          "not_null": true,
+          "default": null,
+          "primary_key_position": 0
+        },
+        {
+          "name": "evidence_type",
+          "type": "TEXT",
+          "not_null": true,
+          "default": null,
+          "primary_key_position": 0
+        },
+        {
+          "name": "source",
+          "type": "TEXT",
+          "not_null": true,
+          "default": null,
+          "primary_key_position": 0
+        },
+        {
+          "name": "source_reference",
+          "type": "TEXT",
+          "not_null": false,
+          "default": null,
+          "primary_key_position": 0
+        },
+        {
+          "name": "content_sha256",
+          "type": "TEXT",
+          "not_null": false,
+          "default": null,
+          "primary_key_position": 0
+        },
+        {
+          "name": "summary",
+          "type": "TEXT",
+          "not_null": true,
+          "default": "''",
+          "primary_key_position": 0
+        },
+        {
+          "name": "source_verified",
+          "type": "INTEGER",
+          "not_null": true,
+          "default": "0",
+          "primary_key_position": 0
+        },
+        {
+          "name": "verified_by",
+          "type": "INTEGER",
+          "not_null": false,
+          "default": null,
+          "primary_key_position": 0
+        },
+        {
+          "name": "verified_at",
+          "type": "TEXT",
+          "not_null": false,
+          "default": null,
+          "primary_key_position": 0
+        },
+        {
+          "name": "idempotency_key",
+          "type": "TEXT",
+          "not_null": false,
+          "default": null,
+          "primary_key_position": 0
+        },
+        {
+          "name": "created_at",
+          "type": "TEXT",
+          "not_null": true,
+          "default": null,
+          "primary_key_position": 0
+        }
+      ],
+      "foreign_keys": [
+        {
+          "id": 0,
+          "seq": 0,
+          "table": "users",
+          "from": "verified_by",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "SET NULL",
+          "match": "NONE"
+        },
+        {
+          "id": 1,
+          "seq": 0,
+          "table": "agent_tasks",
+          "from": "task_id",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
       "name": "agent_tasks",
-      "ddl": "CREATE TABLE agent_tasks (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            task_type TEXT NOT NULL,\n            requested_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n            assigned_agent TEXT NOT NULL,\n            status TEXT NOT NULL DEFAULT 'queued',\n            priority TEXT NOT NULL DEFAULT 'normal',\n            risk_level TEXT NOT NULL DEFAULT 'low_risk',\n            attempt_count INTEGER NOT NULL DEFAULT 0,\n            max_attempts INTEGER NOT NULL DEFAULT 3,\n            idempotency_key TEXT UNIQUE,\n            metadata_json TEXT NOT NULL DEFAULT '{}',\n            result_summary TEXT,\n            last_error_category TEXT,\n            duration_ms INTEGER,\n            started_at TEXT,\n            completed_at TEXT,\n            created_at TEXT NOT NULL,\n            updated_at TEXT NOT NULL\n        )",
+      "ddl": "CREATE TABLE agent_tasks (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            task_type TEXT NOT NULL,\n            requested_by INTEGER REFERENCES users(id) ON DELETE SET NULL,\n            assigned_agent TEXT NOT NULL,\n            status TEXT NOT NULL DEFAULT 'queued',\n            priority TEXT NOT NULL DEFAULT 'normal',\n            risk_level TEXT NOT NULL DEFAULT 'low_risk',\n            attempt_count INTEGER NOT NULL DEFAULT 0,\n            max_attempts INTEGER NOT NULL DEFAULT 3,\n            idempotency_key TEXT UNIQUE,\n            metadata_json TEXT NOT NULL DEFAULT '{}',\n            result_summary TEXT,\n            last_error_category TEXT,\n            duration_ms INTEGER,\n            started_at TEXT,\n            completed_at TEXT,\n            cancellation_requested_at TEXT,\n            created_at TEXT NOT NULL,\n            updated_at TEXT NOT NULL\n        , timeout_seconds INTEGER NOT NULL DEFAULT 30)",
       "definition_files": [
         "zendoc/db.py"
       ],
@@ -965,6 +1272,13 @@
           "primary_key_position": 0
         },
         {
+          "name": "cancellation_requested_at",
+          "type": "TEXT",
+          "not_null": false,
+          "default": null,
+          "primary_key_position": 0
+        },
+        {
           "name": "created_at",
           "type": "TEXT",
           "not_null": true,
@@ -976,6 +1290,13 @@
           "type": "TEXT",
           "not_null": true,
           "default": null,
+          "primary_key_position": 0
+        },
+        {
+          "name": "timeout_seconds",
+          "type": "INTEGER",
+          "not_null": true,
+          "default": "30",
           "primary_key_position": 0
         }
       ],
@@ -1886,7 +2207,7 @@
     },
     {
       "name": "automation_action_ledger",
-      "ddl": "CREATE TABLE automation_action_ledger (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            action_uid TEXT NOT NULL UNIQUE,\n            rule_id INTEGER REFERENCES automation_rules(id) ON DELETE SET NULL,\n            trigger_event_id INTEGER,\n            state TEXT NOT NULL DEFAULT 'PENDING',\n            attempt_count INTEGER NOT NULL DEFAULT 0,\n            max_attempts INTEGER NOT NULL DEFAULT 3,\n            error TEXT,\n            operator_id INTEGER REFERENCES users(id) ON DELETE SET NULL,\n            approved_at TEXT,\n            payload_json TEXT,\n            created_at TEXT NOT NULL,\n            updated_at TEXT NOT NULL\n        )",
+      "ddl": "CREATE TABLE automation_action_ledger (\n            id INTEGER PRIMARY KEY AUTOINCREMENT,\n            action_uid TEXT NOT NULL UNIQUE,\n            rule_id INTEGER REFERENCES automation_rules(id) ON DELETE SET NULL,\n            trigger_event_id INTEGER,\n            state TEXT NOT NULL DEFAULT 'PENDING',\n            attempt_count INTEGER NOT NULL DEFAULT 0,\n            max_attempts INTEGER NOT NULL DEFAULT 3,\n            timeout_seconds INTEGER NOT NULL DEFAULT 30,\n            error TEXT,\n            operator_id INTEGER REFERENCES users(id) ON DELETE SET NULL,\n            approved_at TEXT,\n            payload_json TEXT,\n            created_at TEXT NOT NULL,\n            updated_at TEXT NOT NULL\n        )",
       "definition_files": [
         "zendoc/db.py"
       ],
@@ -1941,6 +2262,13 @@
           "type": "INTEGER",
           "not_null": true,
           "default": "3",
+          "primary_key_position": 0
+        },
+        {
+          "name": "timeout_seconds",
+          "type": "INTEGER",
+          "not_null": true,
+          "default": "30",
           "primary_key_position": 0
         },
         {
@@ -20635,6 +20963,42 @@
       "captured": true
     },
     {
+      "name": "agent_task_dependencies",
+      "definition_files": [
+        "zendoc/db.py"
+      ],
+      "initializer_functions": [
+        "zendoc/db.py::init_db"
+      ],
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
+    },
+    {
+      "name": "agent_task_events",
+      "definition_files": [
+        "zendoc/db.py"
+      ],
+      "initializer_functions": [
+        "zendoc/db.py::init_db"
+      ],
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
+    },
+    {
+      "name": "agent_task_evidence",
+      "definition_files": [
+        "zendoc/db.py"
+      ],
+      "initializer_functions": [
+        "zendoc/db.py::init_db"
+      ],
+      "created_during_startup": true,
+      "captured_by_lazy_initializer": false,
+      "captured": true
+    },
+    {
       "name": "agent_tasks",
       "definition_files": [
         "zendoc/db.py"
@@ -22821,6 +23185,21 @@
       "name": "idx_agent_task_attempts_task",
       "tbl_name": "agent_task_attempts",
       "sql": "CREATE INDEX idx_agent_task_attempts_task ON agent_task_attempts(task_id)"
+    },
+    {
+      "name": "idx_agent_task_dependencies_parent",
+      "tbl_name": "agent_task_dependencies",
+      "sql": "CREATE INDEX idx_agent_task_dependencies_parent\n            ON agent_task_dependencies(depends_on_task_id, task_id)"
+    },
+    {
+      "name": "idx_agent_task_events_task",
+      "tbl_name": "agent_task_events",
+      "sql": "CREATE INDEX idx_agent_task_events_task\n            ON agent_task_events(task_id, id)"
+    },
+    {
+      "name": "idx_agent_task_evidence_task",
+      "tbl_name": "agent_task_evidence",
+      "sql": "CREATE INDEX idx_agent_task_evidence_task\n            ON agent_task_evidence(task_id, created_at)"
     },
     {
       "name": "idx_agent_tasks_requested_by",

@@ -8,6 +8,7 @@ through those existing guarded engines instead of duplicating their policy.
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
 from .agent_task_engine import (
@@ -20,6 +21,7 @@ from .agent_task_engine import (
 )
 from .audit_privacy import redact_operational_text
 from .db import get_db, now_iso
+from .execution_journal import import_domain_evidence_reference, task_dependencies_ready
 
 
 DOMAINS = {"healthcare", "corporate"}
@@ -35,6 +37,7 @@ def create_execution_task(
     priority: str = "normal",
     risk_level: str = "low_risk",
     max_attempts: int = 3,
+    timeout_seconds: int = 30,
     idempotency_key: str | None = None,
     metadata: dict | None = None,
     actor=None,
@@ -67,6 +70,7 @@ def create_execution_task(
         priority=priority,
         risk_level=risk_level,
         max_attempts=max_attempts,
+        timeout_seconds=timeout_seconds,
         idempotency_key=idempotency_key,
         metadata=task_metadata,
         actor=actor,
@@ -147,11 +151,23 @@ def execute_execution_task(
         from .corporate.engine import execute_task as execute_corporate_task
 
         result = execute_corporate_task(int(corporate["id"]), actor)
+        _sync_corporate_evidence(int(task_id), corporate)
         refreshed = get_agent_task(int(task_id), actor=actor)
         refreshed["execution_domain"] = domain
         refreshed["domain_status"] = result.get("status")
         return refreshed
-    result = execute_safe_task(int(task_id), actor, handler_fn=healthcare_handler)
+    ready, pending = task_dependencies_ready(int(task_id))
+    if not ready:
+        from .agent_task_engine import _update_task
+
+        _update_task(
+            int(task_id), "waiting_dependency",
+            result_summary="Waiting for prerequisite task(s): " + ", ".join(str(row["task_id"]) for row in pending),
+            event_type="dependency.blocked",
+        )
+        result = get_agent_task(int(task_id), actor=actor)
+    else:
+        result = execute_safe_task(int(task_id), actor, handler_fn=healthcare_handler)
     result["execution_domain"] = domain
     result["domain_status"] = result.get("status")
     return result
@@ -185,6 +201,7 @@ def retry_execution_task(task_id: int, actor) -> dict:
     from .corporate.engine import execute_task as execute_corporate_task
 
     result = execute_corporate_task(int(corporate["id"]), actor)
+    _sync_corporate_evidence(int(task_id), corporate)
     refreshed = get_agent_task(int(task_id), actor=actor)
     refreshed["execution_domain"] = domain
     refreshed["domain_status"] = result.get("status")
@@ -211,8 +228,24 @@ def cancel_execution_task(task_id: int, actor, reason: str = "Cancelled by an au
 
     if not _can_access_task(actor, task):
         raise PermissionError("You cannot cancel this agent task.")
-    if task["status"] not in {"queued", "waiting_approval", "waiting_human", "waiting_provider"}:
-        raise ValueError("Only queued or waiting tasks can be cancelled safely.")
+    if task["status"] == "running":
+        from .agent_task_engine import _update_task
+
+        _update_task(
+            int(task_id), "cancellation_requested",
+            result_summary="Cancellation requested after execution started; stop is not confirmed.",
+            actor=actor, event_type="execution.cancellation_requested", expected_status="running",
+        )
+        result = get_agent_task(int(task_id), actor=actor)
+        result["execution_domain"] = domain
+        result["cancellation_confirmed"] = False
+        return result
+    if task["status"] == "cancellation_requested":
+        task["execution_domain"] = domain
+        task["cancellation_confirmed"] = False
+        return task
+    if task["status"] not in {"queued", "waiting_dependency", "waiting_approval", "waiting_human", "waiting_provider"}:
+        raise ValueError("This task state cannot be safely cancelled.")
 
     db = get_db()
     pending = db.execute(
@@ -237,11 +270,9 @@ def cancel_execution_task(task_id: int, actor, reason: str = "Cancelled by an au
 
     safe_reason = redact_operational_text(reason, 300) or "Cancelled by an authorized user."
     now = now_iso()
-    db.execute(
-        "UPDATE agent_tasks SET status='cancelled',result_summary=?,completed_at=?,updated_at=? WHERE id=?",
-        (safe_reason, now, now, int(task_id)),
-    )
-    db.commit()
+    from .agent_task_engine import _update_task
+
+    _update_task(int(task_id), "cancelled", result_summary=safe_reason, actor=actor)
     if pending:
         from .agent_approvals import _publish_approval_event
 
@@ -251,6 +282,28 @@ def cancel_execution_task(task_id: int, actor, reason: str = "Cancelled by an au
     _publish_task_event(result, actor, "cancelled")
     result["execution_domain"] = domain
     return result
+
+
+def _sync_corporate_evidence(shared_task_id: int, corporate_record: dict) -> None:
+    """Attach non-verified pointers to evidence already retained by Corporate."""
+    row = get_db().execute(
+        "SELECT task_uid,evidence_json FROM corporate_tasks WHERE id=? AND agent_task_id=?",
+        (int(corporate_record["id"]), int(shared_task_id)),
+    ).fetchone()
+    if not row:
+        return
+    try:
+        values = json.loads(row["evidence_json"] or "[]")
+    except (TypeError, ValueError):
+        return
+    if not isinstance(values, list):
+        return
+    for value in values:
+        import_domain_evidence_reference(
+            int(shared_task_id), "corporate", f"corporate_tasks:{row['task_uid']}", value,
+            _defer_commit=True,
+        )
+    get_db().commit()
 
 
 def execute_corporate_task(task_id: int, actor) -> dict:
@@ -301,3 +354,24 @@ def cancel_corporate_task(task_id: int, actor) -> dict:
     if result is None:
         raise LookupError("Corporate task disappeared after cancellation.")
     return result
+
+
+def recover_execution_tasks(actor, stale_after_seconds: int = 900) -> dict:
+    """Reconcile stale task state into human review; never replays work."""
+    from .security import assert_owner
+    from .agent_task_engine import recover_stale_agent_tasks
+
+    assert_owner(actor)
+    age = max(60, min(int(stale_after_seconds or 900), 86400))
+    stale_before = (datetime.now(timezone.utc) - timedelta(seconds=age)).isoformat(timespec="seconds")
+    healthcare = recover_stale_agent_tasks(actor, stale_before)
+    from .corporate.engine import recover_stale_tasks
+
+    corporate = recover_stale_tasks(actor, stale_after_seconds=age)
+    return {
+        "healthcare": healthcare,
+        "corporate": corporate,
+        "executed_tasks": 0,
+        "replayed_tasks": 0,
+        "note": "Recovery marks uncertain outcomes for human review and does not resume or replay work.",
+    }

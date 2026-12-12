@@ -202,17 +202,20 @@ def postgres_rls_status():
         """SELECT to_regprocedure('zendoc_private.current_actor_id()') AS actor_id_fn,
                   to_regprocedure('zendoc_private.current_actor_role()') AS actor_role_fn,
                   to_regprocedure('zendoc_private.resolve_api_token(text,text)') AS api_token_fn,
-                  to_regprocedure('zendoc_private.bind_actor_assertion(text,bytea)') AS assertion_fn,
+                  to_regprocedure('zendoc_private.bind_actor_assertion(bytea,bytea)') AS assertion_fn,
                   (SELECT p.prosrc FROM pg_proc p
                    WHERE p.oid=to_regprocedure('zendoc_private.current_actor_id()')) AS actor_id_source,
                   (SELECT p.prosrc FROM pg_proc p
                    WHERE p.oid=to_regprocedure('zendoc_private.current_actor_role()')) AS actor_role_source,
                   (SELECT p.prosrc FROM pg_proc p
-                   WHERE p.oid=to_regprocedure('zendoc_private.bind_actor_assertion(text,bytea)')) AS assertion_source,
+                   WHERE p.oid=to_regprocedure('zendoc_private.bind_actor_assertion(bytea,bytea)')) AS assertion_source,
                   (SELECT p.prosecdef FROM pg_proc p
-                   WHERE p.oid=to_regprocedure('zendoc_private.bind_actor_assertion(text,bytea)')) AS assertion_security_definer,
+                   WHERE p.oid=to_regprocedure('zendoc_private.bind_actor_assertion(bytea,bytea)')) AS assertion_security_definer,
                   (SELECT owner.rolname FROM pg_proc p JOIN pg_roles owner ON owner.oid=p.proowner
-                   WHERE p.oid=to_regprocedure('zendoc_private.bind_actor_assertion(text,bytea)')) AS assertion_owner"""
+                   WHERE p.oid=to_regprocedure('zendoc_private.bind_actor_assertion(bytea,bytea)')) AS assertion_owner,
+                  has_table_privilege('zendoc_runtime','zendoc_private.actor_signing_keys','SELECT') AS runtime_reads_keys,
+                  has_table_privilege('zendoc_runtime','zendoc_private.actor_context','SELECT') AS runtime_reads_context,
+                  has_table_privilege('zendoc_runtime','zendoc_private.actor_context','UPDATE') AS runtime_updates_context"""
     ).fetchone()
     missing = [
         str(row["table_name"])
@@ -275,6 +278,10 @@ def _trusted_identity_boundary_requirements(bridge: dict, *, runtime_role: str |
     for marker in ("hmac(", "pg_backend_pid", "txid_current", "nonce", "expires_at"):
         if marker not in assertion_source:
             missing.append(f"verifier_checks_{marker.rstrip('(')}")
+    if str(bridge.get("assertion_owner") or "") != "zendoc_identity_owner":
+        missing.append("verifier_owned_by_identity_owner")
+    if bridge.get("runtime_reads_keys") or bridge.get("runtime_reads_context") or bridge.get("runtime_updates_context"):
+        missing.append("runtime_cannot_access_private_identity_state")
     return missing
 
 

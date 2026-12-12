@@ -7,6 +7,7 @@ used by ZENDOC to psycopg.  Credentials are never included in status output.
 from __future__ import annotations
 
 import re
+import os
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 
@@ -20,6 +21,8 @@ LASTROWID_TABLES = {
     "agent_runs",
     "agent_task_attempts",
     "agent_tasks",
+    "agent_task_events",
+    "agent_task_evidence",
     "agent_tool_calls",
     "ai_conversations",
     "ai_interactions",
@@ -272,11 +275,17 @@ class PostgreSQLConnection:
     dialect = "postgresql"
 
     def __init__(self, connection, pool, *, statement_timeout_ms=15000, lock_timeout_ms=5000,
-                 idle_transaction_timeout_ms=10000):
+                 idle_transaction_timeout_ms=10000, actor_context_enabled=False,
+                 actor_hmac_key=None, actor_key_id=""):
         self._connection = connection
         self._pool = pool
         self._closed = False
         self._identity = None
+        self._actor_context_enabled = bool(actor_context_enabled)
+        self._actor_hmac_key = actor_hmac_key
+        self._actor_key_id = str(actor_key_id or "")
+        if self._actor_context_enabled and (not isinstance(actor_hmac_key, bytes) or len(actor_hmac_key) < 32):
+            raise RuntimeError("Trusted PostgreSQL actor context is enabled but its key is unavailable.")
         self._timeouts = (
             max(1000, int(statement_timeout_ms)),
             max(250, int(lock_timeout_ms)),
@@ -291,23 +300,36 @@ class PostgreSQLConnection:
             raise RuntimeError("Cannot safely inspect PostgreSQL transaction state.") from error
 
     def _apply_local_context(self):
-        user_id, role = self._identity or (None, None)
         timeout, lock_timeout, idle_timeout = self._timeouts
         self._connection.execute(
             "SELECT set_config('statement_timeout', %s, true), "
             "set_config('lock_timeout', %s, true), "
-            "set_config('idle_in_transaction_session_timeout', %s, true), "
-            "set_config('zendoc.user_id', %s, true), "
-            "set_config('zendoc.role', %s, true)",
-            (str(timeout), str(lock_timeout), str(idle_timeout), str(user_id or ""), str(role or "")),
+            "set_config('idle_in_transaction_session_timeout', %s, true)",
+            (str(timeout), str(lock_timeout), str(idle_timeout)),
+        )
+        if not self._actor_context_enabled:
+            return
+        if self._identity is None:
+            self._connection.execute("SELECT zendoc_private.clear_actor_context()")
+            return
+        from .postgres_identity import make_actor_assertion
+
+        actor_id, actor_role = self._identity
+        payload, signature = make_actor_assertion(
+            actor_id, actor_role, self._actor_hmac_key, self._actor_key_id,
+        )
+        self._connection.execute(
+            "SELECT zendoc_private.bind_actor_assertion(%s, %s)",
+            (payload, signature),
         )
 
     def set_request_identity(self, user_id=None, role=None):
         """Set trusted actor context for this request's current and next transactions.
 
-        Callers must pass a user row obtained by ZENDOC's signed-session or
-        credential verification path. Values are transaction-local in PostgreSQL
-        so a pooled connection cannot carry an actor into the next request.
+        Callers must pass an actor resolved by ZENDOC's authenticated session or
+        credential path. Actor identity is never copied into mutable PostgreSQL
+        GUCs; when enabled, a server HMAC assertion is bound by the private SQL
+        verifier to the current backend and transaction.
         """
         if user_id in (None, ""):
             identity = (None, None)
@@ -316,9 +338,9 @@ class PostgreSQLConnection:
             if actor_id < 1:
                 raise ValueError("PostgreSQL actor id must be positive.")
             actor_role = str(role or "").strip().lower()
-            if actor_role and actor_role not in {"patient", "doctor", "hospital", "pharmacy", "government", "admin"}:
+            if actor_role not in {"patient", "doctor", "hospital", "pharmacy", "government", "admin"}:
                 raise ValueError("PostgreSQL actor role is invalid.")
-            identity = (actor_id, actor_role or None)
+            identity = (actor_id, actor_role)
         self._identity = identity
         # Refresh the current transaction immediately after authentication; if
         # it is idle, SET LOCAL starts the next transaction with this context.
@@ -424,7 +446,19 @@ def create_postgresql_pool(database_url, *, max_size=1, timeout=3, connect_timeo
 
 def connect_postgresql(database_url, *, pool, statement_timeout_ms=15000,
                        lock_timeout_ms=5000, idle_transaction_timeout_ms=10000,
-                       pool_timeout=3):
+                       pool_timeout=3, actor_context_enabled=None,
+                       actor_hmac_key=None, actor_key_id=None):
+    if actor_context_enabled is None:
+        actor_context_enabled = os.environ.get("ZENDOC_DATABASE_ACTOR_CONTEXT_ENABLED") == "1"
+    if actor_context_enabled and actor_hmac_key is None:
+        from .postgres_identity import decode_hmac_key
+
+        try:
+            actor_hmac_key = decode_hmac_key(os.environ.get("ZENDOC_DATABASE_ACTOR_HMAC_KEY", ""))
+        except Exception as error:
+            raise RuntimeError("Trusted PostgreSQL actor context is enabled but its key is invalid.") from error
+    if actor_key_id is None:
+        actor_key_id = os.environ.get("ZENDOC_DATABASE_ACTOR_KEY_ID", "v1")
     try:
         connection = pool.getconn(timeout=max(1, min(int(pool_timeout), 15)))
     except Exception as error:
@@ -435,6 +469,9 @@ def connect_postgresql(database_url, *, pool, statement_timeout_ms=15000,
         statement_timeout_ms=statement_timeout_ms,
         lock_timeout_ms=lock_timeout_ms,
         idle_transaction_timeout_ms=idle_transaction_timeout_ms,
+        actor_context_enabled=actor_context_enabled,
+        actor_hmac_key=actor_hmac_key,
+        actor_key_id=actor_key_id,
     )
 
 
