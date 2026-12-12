@@ -20,13 +20,13 @@ The table-by-table RLS candidate inventory is [POSTGRESQL_TENANT_POLICY_MATRIX.m
 
 ## Worktree and recovery
 
-The integration branch began clean at the requested `93059a6d…` commit. A reviewed capture change was committed as `164dd0f4053da1f13f21bcdd2a461a8b4b55281e` and verified as a Git recovery bundle before this milestone work. Original implementation worktrees and their existing bundles were not modified.
+The integration branch began at the requested `93059a6d…` commit. The reviewed schema-capture change is `164dd0f4053da1f13f21bcdd2a461a8b4b55281e`; its recovery bundle is `C:\Users\SAMSUNG USER\Documents\Codex\2026-12-12\files-pasted-by-the-user-zendoc\outputs\cross-worktree-checkpoints\unified-autonomous-execution-20261212\pg-foundation-start-164dd0f.bundle`. The PostgreSQL foundation and execution journal are committed at `9bc68d92b0bf56aba05877e5bc74627b7856a781` on `codex/zendoc-unified-platform-20261212`. Original implementation worktrees and their branches were not modified.
 
-Before handoff, save the completed changes in a new Git commit and verified bundle. Until then, the current work is uncommitted on the integration worktree only. The original branches/worktrees remain outside the patch scope.
+Concurrent visual edits remain uncommitted in the integration worktree and are outside this milestone commit: `templates/base.html`, `templates/connected_care.html`, `templates/fitness_progress.html`, `templates/inbox.html`, `templates/network_site.html`, `templates/trust_center.html`, `static/design-system.css`, `docs/LIGHT_MODE_AUDIT.md`, and `docs/audit/`. They were preserved as found. Original branches/worktrees remain outside the patch scope.
 
 ## Test evidence
 
-Run location: the integration worktree above, branch `codex/zendoc-unified-platform-20261212`, with starting HEAD `164dd0f4053da1f13f21bcdd2a461a8b4b55281e` and the reviewed changes in this report. The full run also included concurrent visual edits in templates, `static/design-system.css`, and `docs/audit/`. Those files are being preserved outside this PostgreSQL milestone commit. The header test accepts both the branch's original search placeholder and the concurrent edited placeholder.
+Run location: the integration worktree above, branch `codex/zendoc-unified-platform-20261212`. The full run began at HEAD `164dd0f4053da1f13f21bcdd2a461a8b4b55281e` with the milestone source and test changes that were then committed as `9bc68d92b0bf56aba05877e5bc74627b7856a781`. Concurrent visual edits were also present during that run, so this full-suite result is a worktree result rather than a clean-commit checkout. The header test accepts both the original and concurrently edited search placeholder. A focused run was repeated after commit on the exact `9bc68d9` HEAD.
 
 Full regression:
 
@@ -42,7 +42,7 @@ Focused migration, identity, execution, and previously failing test areas:
 python -m pytest -q tests/test_corporate_os_v1.py::test_retry_uses_bounded_backoff_and_never_reports_accepted_as_success tests/test_premium_shell_connect_v1.py::test_patient_header_is_grouped_and_universal_search_is_first_class tests/test_shared_execution_journal_v1.py tests/test_unified_execution_service_v1.py tests/test_supabase_postgres_integration_v1.py tests/test_postgres_foundation_v1.py tests/test_database_reliability_v1.py tests/test_legacy_schema_inventory_v1.py
 ```
 
-Result: **60 passed in 37.55s; exit code 0**. This command uses PostgreSQL fakes and temporary SQLite databases. Neither local test result proves PostgreSQL SQL execution, roles, durability or RLS. No live deployment or external healthcare integration was tested in this milestone.
+Result on exact HEAD `9bc68d92b0bf56aba05877e5bc74627b7856a781`: **60 passed in 28.22s; exit code 0**. This command uses PostgreSQL fakes and temporary SQLite databases. Neither local test result proves PostgreSQL SQL execution, roles, durability or RLS. No live deployment or external healthcare integration was tested in this milestone.
 
 ## Database verification blocker
 
@@ -62,7 +62,7 @@ The exact safe verification sequence and required environment guard are in [POST
 
 ## Recovery
 
-The current worktree changes are isolated to the approved integration branch. Once committed, create a recovery bundle with:
+The committed milestone is isolated to the approved integration branch. Create and verify a new recovery bundle without replacing earlier checkpoints:
 
 ```powershell
 git bundle create <new-checkpoint.bundle> refs/heads/codex/zendoc-unified-platform-20261212
