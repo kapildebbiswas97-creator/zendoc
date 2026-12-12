@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='product-expansion.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='launch-ai.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='stitch-refresh.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='design-system.css') }}">
 </head>
 <body class="{% block body_class %}{% endblock %}{% if current_user and current_user.role == 'patient' %} has-patient-dock{% endif %}">
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -39,7 +40,7 @@
         {% if current_user.role == 'patient' %}
         <form action="{{ url_for('ecosystem.search_page') }}" method="get" class="global-search" role="search">
           <label class="sr-only" for="global-search-input">Universal ZENDOC search</label>
-          <input id="global-search-input" type="search" name="q" placeholder="Search care, records, messages, benefits…" autocomplete="off" aria-describedby="global-search-help">
+          <input id="global-search-input" type="search" name="q" placeholder="Search care &amp; records" autocomplete="off" aria-describedby="global-search-help">
           <div class="global-search-popover" aria-label="Universal search shortcuts">
             <div class="global-search-popover__head">
               <strong>Universal Search</strong>

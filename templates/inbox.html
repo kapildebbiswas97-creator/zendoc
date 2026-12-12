@@ -3,7 +3,7 @@
 
 {% block content %}
 {% if demo_mode %}
-<aside class="trust-note warning" style="margin-bottom:1.5rem;background:#fff8e6;border-left:4px solid #f59e0b;padding:12px 16px;">
+<aside class="trust-note warning" style="margin-bottom:1.5rem;background:var(--warning-soft);border-left:4px solid #f59e0b;padding:12px 16px;">
   <strong>SYNTHETIC DEMO ENVIRONMENT · UNIFIED HEALTHCARE INBOX 2.0</strong><br>
   <span>Aggregated view of medicine orders, diagnostic appointments, and health memory continuity events.</span>
 </aside>
@@ -24,20 +24,20 @@
 
 <!-- Action Required Priority Alerts (Inbox 2.0) -->
 {% if action_required_items %}
-<section class="panel" style="margin-bottom:1.5rem;border-left:4px solid #ef4444;background:#fff5f5;">
+<section class="panel" style="margin-bottom:1.5rem;border-left:4px solid #ef4444;background:var(--danger-soft);">
   <div class="panel-head" style="margin-bottom:8px;">
     <div>
-      <p class="eyebrow" style="color:#b91c1c;font-weight:700;">Action Required · Consequential Gate</p>
-      <h3 style="margin:0;color:#991b1b;">Pending Reviews &amp; Confirmations</h3>
+      <p class="eyebrow" style="color:var(--danger);font-weight:700;">Action Required · Consequential Gate</p>
+      <h3 style="margin:0;color:var(--danger);">Pending Reviews &amp; Confirmations</h3>
     </div>
-    <span class="status-badge" style="background:#fee2e2;color:#991b1b;">{{ action_required_items|length }} Action(s) Needed</span>
+    <span class="status-badge" style="background:var(--danger-soft);color:var(--danger);">{{ action_required_items|length }} Action(s) Needed</span>
   </div>
   <div style="display:flex;flex-direction:column;gap:10px;">
     {% for act in action_required_items %}
-      <div style="background:#ffffff;padding:12px 16px;border-radius:8px;border:1px solid #fecaca;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+      <div style="background:var(--surface);padding:12px 16px;border-radius:8px;border:1px solid var(--danger);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
         <div>
-          <strong style="color:#1e293b;">{{ act.title }}</strong>
-          <p style="margin:2px 0 0 0;font-size:0.85rem;color:#64748b;">{{ act.description }}</p>
+          <strong style="color:var(--ink);">{{ act.title }}</strong>
+          <p style="margin:2px 0 0 0;font-size:0.85rem;color:var(--muted);">{{ act.description }}</p>
         </div>
         <div>
           <a href="{{ act.action_url }}" class="primary-action compact-action">{{ act.action_label }}</a>
@@ -50,8 +50,8 @@
 
 <!-- Next Safe Actions (Continuity Engine) -->
 {% if next_safe_actions %}
-<div style="display:flex;align-items:center;gap:10px;margin-bottom:1.5rem;flex-wrap:wrap;background:#f8fafc;padding:10px 14px;border-radius:8px;border:1px solid #e2e8f0;">
-  <strong style="font-size:0.85rem;color:#475569;">Next Safe Actions:</strong>
+<div style="display:flex;align-items:center;gap:10px;margin-bottom:1.5rem;flex-wrap:wrap;background:var(--bg);padding:10px 14px;border-radius:8px;border:1px solid var(--line);">
+  <strong style="font-size:0.85rem;color:var(--ink-soft);">Next Safe Actions:</strong>
   {% for action in next_safe_actions %}
     <span class="status-badge beta" style="font-size:0.8rem;text-transform:capitalize;">{{ action|replace('_', ' ') }}</span>
   {% endfor %}
@@ -73,7 +73,7 @@
       {% for item in inbox_items %}
         <div class="appointment-card inbox-entry" data-type="{{ item.item_type }}" style="display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #f1f5f9;">
           <div style="display:flex;align-items:center;gap:14px;">
-            <div style="width:40px;height:40px;border-radius:50%;background:{% if item.item_type == 'order' %}#e0f2fe{% elif item.item_type == 'diagnostic' %}#fef3c7{% else %}#dcfce7{% endif %};display:flex;align-items:center;justify-content:center;font-size:1.2rem;">
+            <div style="width:40px;height:40px;border-radius:50%;background:{% if item.item_type == 'order' %}var(--info-soft){% elif item.item_type == 'diagnostic' %}var(--warning-soft){% else %}var(--success-soft){% endif %};display:flex;align-items:center;justify-content:center;font-size:1.2rem;">
               {% if item.item_type == 'order' %}💊{% elif item.item_type == 'diagnostic' %}🔬{% else %}📋{% endif %}
             </div>
             <div>
@@ -83,7 +83,7 @@
                   {{ item.status|upper }}
                 </span>
               </div>
-              <p style="margin:0;font-size:0.84rem;color:#64748b;">
+              <p style="margin:0;font-size:0.84rem;color:var(--muted);">
                 Category: <span style="text-transform:capitalize;">{{ item.item_type }}</span> · Ref: #{{ item.id }} · Recorded: {{ item.created_at[:16].replace('T', ' ') if item.created_at else 'Recent' }}
               </p>
             </div>
@@ -101,7 +101,7 @@
       {% endfor %}
     </div>
   {% else %}
-    <p style="color:#64748b;padding:24px 0;text-align:center;">No care activities recorded yet. Prescriptions, orders, and diagnostic results will appear here automatically.</p>
+    <p style="color:var(--muted);padding:24px 0;text-align:center;">No care activities recorded yet. Prescriptions, orders, and diagnostic results will appear here automatically.</p>
   {% endif %}
 </section>
 

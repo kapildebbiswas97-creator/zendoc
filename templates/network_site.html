@@ -21,7 +21,7 @@
         </div>
         {% if site.booking_enabled %}
           <div>
-            <a href="/find-care?category={{ site.entity_type }}" class="button primary" style="background: white; color: #0d9488; font-weight: 700; border: none; padding: 0.75rem 1.5rem; border-radius: 8px;">
+            <a href="/find-care?category={{ site.entity_type }}" class="button primary" style="background: var(--surface); color: #0d9488; font-weight: 700; border: none; padding: 0.75rem 1.5rem; border-radius: 8px;">
               Book Care Appointment
             </a>
           </div>
@@ -53,9 +53,9 @@
       {% endif %}
 
       {% if site.emergency_guidance %}
-        <section class="card alert-box" style="margin-bottom: 1.5rem; padding: 1.25rem; border-left: 4px solid #ef4444; background: #fff5f5;">
-          <h3 style="color: #b91c1c; margin-top: 0; font-size: 1.1rem;">Emergency Information</h3>
-          <p style="color: #7f1d1d; margin: 0;">{{ site.emergency_guidance }}</p>
+        <section class="card alert-box" style="margin-bottom: 1.5rem; padding: 1.25rem; border-left: 4px solid #ef4444; background: var(--danger-soft);">
+          <h3 style="color: var(--danger); margin-top: 0; font-size: 1.1rem;">Emergency Information</h3>
+          <p style="color: var(--danger); margin: 0;">{{ site.emergency_guidance }}</p>
         </section>
       {% endif %}
     </div>
@@ -83,13 +83,13 @@
           <dl style="margin: 0;">
             {% for day, hrs in site.hours.items() %}
               <dt style="font-weight: 600; text-transform: capitalize; margin-top: 0.5rem;">{{ day | replace('_', ' ') }}</dt>
-              <dd style="margin-left: 0; color: #64748b;">{{ hrs }}</dd>
+              <dd style="margin-left: 0; color: var(--muted);">{{ hrs }}</dd>
             {% endfor %}
           </dl>
         </section>
       {% endif %}
 
-      <div style="font-size: 0.8rem; color: #94a3b8; text-align: center; padding: 1rem;">
+      <div style="font-size: 0.8rem; color: var(--muted); text-align: center; padding: 1rem;">
         Provenance: {{ site.provenance }} • Verified on ZENDOC Operating Platform
       </div>
     </div>

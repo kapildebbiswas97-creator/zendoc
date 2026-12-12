@@ -72,11 +72,11 @@
       {% set has_points = true %}
       <div class="trend-bars">
         {% for pt in series_list[0].points %}
-          <span style="height: {{ [(pt.numeric_value - 40) * 2, 100]|min|max(10) }}%; background:var(--primary);" title="{{ pt.recorded_at[:10] }}: {{ pt.numeric_value }} kg"></span>
+          <span style="height: {{ pt.chart_percent or 10 }}%; background:var(--primary);" title="{{ pt.date[:10] }}: {{ pt.value }} kg"></span>
         {% endfor %}
       </div>
       <p style="margin-top:10px;font-size:13px;color:var(--muted);">
-        Latest: <strong>{{ series_list[0].points[-1].numeric_value }} kg</strong> on {{ series_list[0].points[-1].recorded_at[:10] }}
+        Latest: <strong>{{ series_list[0].points[-1].value }} kg</strong> on {{ series_list[0].points[-1].date[:10] }}
       </p>
     {% endif %}
     {% if not has_points %}

@@ -4,26 +4,26 @@
 {% block content %}
 <!-- Milestone 10: Synthetic Demo Data Banner -->
 {% if demo_mode %}
-<aside class="trust-note warning" style="margin-bottom:1.5rem;background:#fff8e6;border-left:4px solid #f59e0b;padding:12px 16px;">
+<aside class="trust-note warning" style="margin-bottom:1.5rem;background:var(--warning-soft);border-left:4px solid #f59e0b;padding:12px 16px;">
   <strong>SYNTHETIC DEMO ENVIRONMENT · MILESTONE 10 CONNECTED CARE</strong><br>
   <span>Simulated live inventory observations, multi-pharmacy routing, and lab booking. All prices in INR. Zero autonomous consequential actions: AI stages recommendations, human explicitly confirms.</span>
 </aside>
 {% endif %}
 
 <!-- Privacy & Context Minimization Disclosure -->
-<section class="panel" style="margin-bottom:1.5rem;border:1px solid #0b6b61;background:#f0fdf4;">
+<section class="panel" style="margin-bottom:1.5rem;border:1px solid #0b6b61;background:var(--success-soft);">
   <div class="panel-head" style="border-bottom:1px solid #dcfce7;padding-bottom:8px;margin-bottom:10px;">
     <div>
-      <p class="eyebrow" style="color:#0b6b61;font-weight:600;">Privacy Context Engine · Task-Scoped Access</p>
+      <p class="eyebrow" style="color:var(--primary);font-weight:600;">Privacy Context Engine · Task-Scoped Access</p>
       <h3 style="margin:0;font-size:1.1rem;">Privacy Minimization Active</h3>
     </div>
     <span class="status-badge active">Privacy Guarded</span>
   </div>
-  <p style="margin:0 0 8px 0;font-size:0.92rem;color:#1e293b;">
+  <p style="margin:0 0 8px 0;font-size:0.92rem;color:var(--ink);">
     <strong>Minimum Necessary Context:</strong> Only current prescription items, dosage, and delivery pincode are shared with selected pharmacies.
     Sensitive notes, mental health discussions, and lifetime health memory remain strictly segregated and inaccessible to fulfilment partners.
   </p>
-  <div style="font-size:0.85rem;color:#475569;display:flex;gap:16px;flex-wrap:wrap;">
+  <div style="font-size:0.85rem;color:var(--ink-soft);display:flex;gap:16px;flex-wrap:wrap;">
     <span>✓ Patient ID Pseudonymized</span>
     <span>✓ Mental Health Excluded</span>
     <span>✓ Immutable Audit Trail</span>
@@ -45,7 +45,7 @@
 
 <!-- Next Safe Actions (Continuity Engine) -->
 {% if next_actions %}
-<section class="panel" style="margin-bottom:1.5rem;background:#f8fafc;">
+<section class="panel" style="margin-bottom:1.5rem;background:var(--bg);">
   <div class="panel-head">
     <div>
       <p class="eyebrow">Continuity Engine</p>
@@ -54,12 +54,12 @@
   </div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:12px;">
     {% for action in next_actions %}
-    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:14px;">
+    <div style="background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <strong style="font-size:0.95rem;">{{ action.title }}</strong>
         <span class="status-badge beta">{{ action.urgency|upper }}</span>
       </div>
-      <p style="font-size:0.88rem;color:#475569;margin:0 0 10px 0;">{{ action.description }}</p>
+      <p style="font-size:0.88rem;color:var(--ink-soft);margin:0 0 10px 0;">{{ action.description }}</p>
       {% if action.cta_url %}
       <a href="{{ action.cta_url }}" class="secondary-action compact-action" style="font-size:0.82rem;">{{ action.cta_label or 'Proceed' }}</a>
       {% endif %}
@@ -85,12 +85,12 @@
             <div style="display:flex;justify-content:space-between;align-items:flex-start;">
               <div>
                 <h3 style="margin:0 0 4px 0;">{{ rx.prescription_uid or ('Prescription #' ~ rx.id) }}</h3>
-                <p style="margin:0;font-size:0.88rem;color:#64748b;">Prescriber: {{ rx.prescriber_name or 'Medical Provider' }} · Issued: {{ rx.issue_date or rx.created_at[:10] }}</p>
+                <p style="margin:0;font-size:0.88rem;color:var(--muted);">Prescriber: {{ rx.prescriber_name or 'Medical Provider' }} · Issued: {{ rx.issue_date or rx.created_at[:10] }}</p>
               </div>
               <span class="status-badge active">{{ rx.status|upper }}</span>
             </div>
             {% if rx.diagnosis_notes %}
-              <p style="font-size:0.85rem;color:#475569;margin:2px 0;"><em>Diagnosis: {{ rx.diagnosis_notes }}</em></p>
+              <p style="font-size:0.85rem;color:var(--ink-soft);margin:2px 0;"><em>Diagnosis: {{ rx.diagnosis_notes }}</em></p>
             {% endif %}
             <div style="display:flex;gap:8px;margin-top:6px;">
               <button type="button" class="primary-action compact-action" onclick="loadFulfilmentPlan({{ rx.id }})">
@@ -128,7 +128,7 @@
                 {{ (ord.tracking_status or ord.status)|upper }}
               </span>
             </div>
-            <div style="font-size:0.84rem;color:#64748b;display:flex;justify-content:space-between;">
+            <div style="font-size:0.84rem;color:var(--muted);display:flex;justify-content:space-between;">
               <span>Order Ref: {{ ord.order_uid or ('#' ~ ord.id) }}</span>
               <span>{{ ord.created_at[:10] if ord.created_at else '' }}</span>
             </div>
@@ -154,7 +154,7 @@
     </div>
   </div>
 
-  <div id="fulfilment-loading" style="padding:20px;text-align:center;color:#64748b;">
+  <div id="fulfilment-loading" style="padding:20px;text-align:center;color:var(--muted);">
     Optimizing multi-pharmacy fulfilment routes...
   </div>
 
@@ -163,13 +163,13 @@
   </div>
 
   <!-- Explicit Human Confirmation Gate -->
-  <div id="confirmation-gate" style="display:none;margin-top:2rem;padding:20px;background:#fefce8;border:2px solid #eab308;border-radius:8px;">
-    <h3 style="margin:0 0 8px 0;color:#854d0e;">Explicit Confirmation Gate (Consequential Action)</h3>
-    <p style="margin:0 0 12px 0;font-size:0.92rem;color:#713f12;">
+  <div id="confirmation-gate" style="display:none;margin-top:2rem;padding:20px;background:var(--warning-soft);border:2px solid var(--warning);border-radius:8px;">
+    <h3 style="margin:0 0 8px 0;color:var(--warning);">Explicit Confirmation Gate (Consequential Action)</h3>
+    <p style="margin:0 0 12px 0;font-size:0.92rem;color:var(--warning);">
       In accordance with ZENDOC clinical and safety invariants, orders are never placed autonomously by AI.
       Please verify the plan details below before placing your order.
     </p>
-    <div id="plan-summary-box" style="background:#fff;padding:12px;border-radius:6px;border:1px solid #fde047;margin-bottom:12px;font-size:0.88rem;">
+    <div id="plan-summary-box" style="background:var(--surface);padding:12px;border-radius:6px;border:1px solid var(--warning);margin-bottom:12px;font-size:0.88rem;">
     </div>
     <form id="confirm-order-form" onsubmit="executeOrder(event)" style="display:flex;flex-direction:column;gap:12px;">
       <input type="hidden" id="confirmed-plan-id" name="plan_id" value="">
@@ -179,7 +179,7 @@
       </label>
       <label style="display:flex;flex-direction:column;gap:4px;font-size:0.88rem;">
         Delivery Address:
-        <input type="text" id="confirm-delivery-address" placeholder="Flat / House No, Street, Landmark, Pincode" required style="padding:8px;border:1px solid #cbd5e1;border-radius:4px;">
+        <input type="text" id="confirm-delivery-address" placeholder="Flat / House No, Street, Landmark, Pincode" required style="padding:8px;border:1px solid var(--line);border-radius:4px;">
       </label>
       <div style="display:flex;gap:10px;">
         <button type="submit" class="primary-action" id="confirm-btn">Confirm &amp; Place Order</button>
@@ -281,7 +281,7 @@ async function loadFulfilmentPlan(rxId) {
     loading.style.display = 'none';
 
     if (data.error) {
-      cardsContainer.innerHTML = `<div class="empty-state"><p style="color:#dc2626;">${data.error.message}</p></div>`;
+      cardsContainer.innerHTML = `<div class="empty-state"><p style="color:var(--danger);">${data.error.message}</p></div>`;
       return;
     }
 
@@ -289,7 +289,7 @@ async function loadFulfilmentPlan(rxId) {
     renderFulfilmentCards(data.plan);
   } catch (err) {
     loading.style.display = 'none';
-    cardsContainer.innerHTML = `<div class="empty-state"><p style="color:#dc2626;">Error generating fulfilment plan: ${err.message}</p></div>`;
+    cardsContainer.innerHTML = `<div class="empty-state"><p style="color:var(--danger);">Error generating fulfilment plan: ${err.message}</p></div>`;
   }
 }
 
