@@ -126,6 +126,7 @@ def capture() -> dict:
             for row in tables:
                 name = str(row["name"])
                 fk_rows = db.execute(f'PRAGMA foreign_key_list("{name}")').fetchall()
+                column_rows = db.execute(f'PRAGMA table_info("{name}")').fetchall()
                 foreign_key_edges.extend(
                     {
                         "from_table": name,
@@ -143,6 +144,16 @@ def capture() -> dict:
                     "ddl": row["sql"],
                     "definition_files": sorted(source_map.get(name, set())),
                     "initializer_functions": sorted(initializer_map.get(name, set())),
+                    "columns": [
+                        {
+                            "name": str(column["name"]),
+                            "type": str(column["type"] or ""),
+                            "not_null": bool(column["notnull"]),
+                            "default": column["dflt_value"],
+                            "primary_key_position": int(column["pk"] or 0),
+                        }
+                        for column in column_rows
+                    ],
                     "foreign_keys": [dict(item) for item in fk_rows],
                 })
             table_names = {table["name"] for table in inventory}
@@ -209,6 +220,18 @@ def capture() -> dict:
                     "medical_knowledge_embeddings": {
                         "definition": "zendoc/medical_hybrid_retrieval.py::ensure_pgvector_schema",
                         "reason_not_captured": "Requires PostgreSQL with the vector extension; the offline capture intentionally never connects to PostgreSQL.",
+                        "columns": [
+                            {"name": "chunk_uid", "type": "TEXT", "not_null": True, "primary_key": True, "references": "medical_knowledge_chunks(chunk_uid)", "on_delete": "CASCADE"},
+                            {"name": "embedding_model", "type": "TEXT", "not_null": True},
+                            {"name": "dimensions", "type": "INTEGER", "not_null": True},
+                            {"name": "embedding", "type": "vector", "not_null": True},
+                            {"name": "created_at", "type": "TEXT", "not_null": True},
+                            {"name": "updated_at", "type": "TEXT", "not_null": True},
+                        ],
+                        "indexes": [
+                            "CREATE INDEX IF NOT EXISTS idx_medical_embeddings_model ON medical_knowledge_embeddings(embedding_model, dimensions)"
+                        ],
+                        "required_extension": "vector",
                     }
                 },
                 "indexes": [dict(row) for row in indexes],
